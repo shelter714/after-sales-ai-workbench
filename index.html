@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工作台 · 低保真原型 v0.2</title>
+<title>售后 AI 工作台 · 低保真原型 v0.3</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -495,7 +495,7 @@
   <header class="topbar">
     <div class="logo-box">▦</div>
     <div class="brand-name">售后 AI 工作台</div>
-    <span class="wire-badge">低保真原型 v0.2 · 灰阶线框 · 仅演示主流程</span>
+    <span class="wire-badge">低保真原型 v0.3 · 灰阶线框 · 仅演示主流程</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -556,7 +556,8 @@ const NAV = [
   { path: '/dashboard', label: '指标看板', icon: '◫', roles: ['agent', 'supervisor', 'qa'] },
   { divider: true },
   { path: '/admin/templates', label: '配置中心 · 工单模板', icon: '⚙', roles: ['admin'] },
-  { path: '/admin/scripts', label: '配置中心 · 话术库', icon: '≡', roles: ['admin'] }
+  { path: '/admin/scripts', label: '配置中心 · 话术库', icon: '≡', roles: ['admin'] },
+  { path: '/admin/feedback', label: '配置中心 · 待优化问题', icon: '!', roles: ['admin'] }
 ];
 
 function defaultTemplates() {
@@ -613,10 +614,38 @@ const state = {
     { id: 'S-20261223-009', shop: '学伴旗舰店', agent: '小林', time: '12-23 14:20', ticket: 'TK-20261223-005', transferred: false, status: 'done', scores: { accuracy: 4, basis: 4, ticket: 4, transfer: '合理' }, comment: '依据充分，处理方案清楚' }
   ],
   tickets: [
-    { id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', summary: '学伴 S6 · 屏幕碎裂', modified: true, fields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '2026-06-18', '是否保内': '否', '订单号': 'DD202606180031', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' } },
-    { id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', summary: '学伴 S6 · 无法开机', modified: false, fields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' } },
-    { id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', summary: '学伴 S5 · 电池异常', modified: true, fields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '否', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' } }
+    {
+      id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', summary: '学伴 S6 · 屏幕碎裂', modified: true,
+      fields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '2026-06-18', '是否保内': '否', '订单号': 'DD202606180031', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
+      aiFields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '', '是否保内': '否', '订单号': '', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
+      history: [
+        { time: '12-24 09:40', actor: '客服 小林', action: '提交工单', note: 'AI 草稿有 2 个字段待补充，客服补全购买时间与订单号后提交' },
+        { time: '12-24 09:41', actor: '系统', action: '进入待处理', note: '' }
+      ]
+    },
+    {
+      id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', summary: '学伴 S6 · 无法开机', modified: false,
+      fields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
+      aiFields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
+      history: [
+        { time: '12-23 16:10', actor: '客服 小周', action: '提交工单', note: '直接采纳 AI 草稿' },
+        { time: '12-23 16:15', actor: '主管 陈主管', action: '状态改为处理中', note: '' }
+      ]
+    },
+    {
+      id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', summary: '学伴 S5 · 电池异常', modified: true,
+      fields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '否', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
+      aiFields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '待核实', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
+      history: [
+        { time: '12-23 11:25', actor: '客服 小林', action: '提交工单', note: '将“是否保内”由待核实改为否' },
+        { time: '12-23 11:40', actor: '主管 陈主管', action: '状态改为已完成', note: '' }
+      ]
+    }
   ],
+  feedbackCases: [
+    { id: 'FB-20261223-001', question: '学伴 S5 电池平时怎么保养？', answer: '建议避免长时间满电存放，随用随充即可。', reason: '答漏了', note: '没有说明电池更换价格和保修条件。', time: '12-23 15:02', agent: '小林', status: '待处理' }
+  ],
+  exportLogs: [],
   templates: defaultTemplates(),
   selectedTemplate: 'tpl-repair',
   scripts: [
@@ -700,6 +729,7 @@ function render() {
     case '/dashboard': html = renderDashboard(); break;
     case '/admin/templates': html = renderTemplates(); break;
     case '/admin/scripts': html = renderScripts(); break;
+    case '/admin/feedback': html = renderFeedbackCases(); break;
     default: html = '<div class="empty-box">页面不存在</div>';
   }
   page.innerHTML = html;
@@ -716,8 +746,13 @@ function renderTopbar() {
 function renderSidebar() {
   var items = allowedNavs().map(function (n) {
     var active = n.path === state.route ? ' active' : '';
+    var badge = '';
+    if (n.path === '/admin/feedback') {
+      var pendingFb = state.feedbackCases.filter(function (f) { return f.status === '待处理'; }).length;
+      if (pendingFb) badge = ' <span class="tag warn" style="margin-left:4px;">' + pendingFb + '</span>';
+    }
     return '<a class="nav-item' + active + '" href="#' + n.path + '" onclick="navigate(\'' + n.path + '\'); return false;">' +
-      '<span class="nav-icon">' + n.icon + '</span><span>' + esc(n.label) + '</span></a>';
+      '<span class="nav-icon">' + n.icon + '</span><span>' + esc(n.label) + badge + '</span></a>';
   }).join('');
   var roleNote = {
     agent: '当前演示角色：一线客服。可导入会话、生成话术和工单草稿。',
@@ -997,25 +1032,76 @@ function renderModal() {
   } else if (state.modal.type === 'ticket') {
     var t = state.tickets.find(function (x) { return x.id === state.modal.id; });
     if (!t) { closeModal(); return; }
-    var fieldHtml = Object.keys(t.fields).map(function (k) {
-      return '<div class="field-row"><div class="field-label-line"><span class="fl">' + esc(k) + '</span><span class="ai-badge">' + (t.modified ? '人工修改' : 'AI 草稿') + '</span></div>' +
-        '<div class="small" style="padding:2px 0;">' + esc(t.fields[k]) + '</div></div>';
+    var editable = state.role === 'agent' && t.status === '已退回';
+    var keys = Object.keys(t.fields || {});
+    var fieldHtml = keys.map(function (k) {
+      var aiVal = (t.aiFields && t.aiFields[k] != null) ? t.aiFields[k] : t.fields[k];
+      var changed = String(aiVal) !== String(t.fields[k]);
+      var valueHtml;
+      if (editable) {
+        valueHtml = '<input class="input ticket-edit" data-field="' + esc(k) + '" value="' + esc(t.fields[k]) + '">';
+      } else if (changed) {
+        valueHtml = '<div class="small diff-old">AI 草稿：' + esc(aiVal || '（空）') + '</div><div class="diff-new">最终值：' + esc(t.fields[k]) + '</div>';
+      } else {
+        valueHtml = '<div class="small" style="padding:2px 0;">' + esc(t.fields[k]) + '</div>';
+      }
+      return '<div class="field-row"><div class="field-label-line"><span class="fl">' + esc(k) + '</span>' +
+        '<span class="ai-badge' + ((changed || editable) ? ' manual' : '') + '">' + (editable ? '可修改' : (changed ? '人工修改' : 'AI 草稿')) + '</span></div>' +
+        valueHtml + '</div>';
     }).join('');
     var statusOptions = ['待处理', '处理中', '已完成'].map(function (s) {
       return '<option' + (t.status === s ? ' selected' : '') + '>' + s + '</option>';
     }).join('');
     var canChange = state.role === 'supervisor';
+    var canReturn = state.role === 'supervisor' && t.status !== '已退回' && t.status !== '已完成';
+    var canResubmit = state.role === 'agent' && t.status === '已退回' && t.agent === '小林';
+    var statusCls = t.status === '已完成' ? 'ok' : (t.status === '已退回' ? 'err' : (t.status === '处理中' ? '' : 'warn'));
+    var reasonHtml = '';
+    if (t.status === '已退回') {
+      reasonHtml = '<div class="alert warn" style="margin-bottom:10px;"><div class="alert-title">主管已退回，请修改后重新提交</div><div>退回原因：' + esc(t.returnReason || '未填写') + '</div></div>';
+    }
+    var historyHtml = (t.history || []).map(function (h) {
+      return '<div style="margin-bottom:6px;"><span class="small muted">' + esc(h.time) + ' · ' + esc(h.actor) + '</span> <b class="small">' + esc(h.action) + '</b>' +
+        (h.note ? '<div class="small muted">' + esc(h.note) + '</div>' : '') + '</div>';
+    }).join('');
+    var footHtml = '<button class="btn" onclick="closeModal()">关闭</button>';
+    if (canResubmit) footHtml = '<button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="resubmitTicket(\'' + t.id + '\')">修改并重新提交</button>';
+    if (canReturn) footHtml = '<button class="btn" onclick="openReturnTicket(\'' + t.id + '\')">退回修改</button>' + footHtml;
     root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
       '<div class="modal wide"><div class="modal-head"><div><h3>工单详情 · ' + esc(t.id) + '</h3><div class="small muted">' + esc(t.template) + ' · ' + esc(t.shop) + ' · 提交人 ' + esc(t.agent) + ' · ' + esc(t.time) + '</div></div><button class="btn small" onclick="closeModal()">✕</button></div>' +
       '<div class="modal-body">' +
-      '<div class="row wrap" style="margin-bottom:10px;"><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '处理中' ? '' : 'warn')) + '">' + esc(t.status) + '</span>' +
+      '<div class="row wrap" style="margin-bottom:10px;"><span class="tag ' + statusCls + '">' + esc(t.status) + '</span>' +
       '<span class="tag">' + (t.modified ? '客服修改过 AI 草稿' : '直接采纳 AI 草稿') + '</span><span class="tag">来源会话：S-20261223-001</span></div>' +
+      reasonHtml +
       '<div class="scroll-x">' + fieldHtml + '</div>' +
       '<div class="divider"></div>' +
       '<div class="kv"><div class="k">会话摘要</div><div class="v">客户反馈学伴 S6 屏幕碎裂，询问换屏价格；客服确认购买约半年、人为摔坏，告知保外维修政策并登记工单。</div>' +
-      '<div class="k">状态流转</div><div class="v">' + (canChange ? '<select class="select" style="width:150px;" onchange="changeTicketStatus(\'' + t.id + '\', this.value)">' + statusOptions + '</select> <span class="small muted">（仅主管可改）</span>' : esc(t.status) + ' <span class="small muted">（当前角色只读）</span>') + '</div>' +
-      '<div class="k">操作记录</div><div class="v small muted">12-24 09:40 客服小林提交工单；12-24 09:41 进入待处理。</div></div>' +
-      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">关闭</button></div></div></div>';
+      '<div class="k">状态流转</div><div class="v">' + (canChange ? '<select class="select" style="width:150px;" onchange="changeTicketStatus(\'' + t.id + '\', this.value)">' + statusOptions + '</select> <span class="small muted">（主管可改状态；退回请点底部“退回修改”）</span>' : esc(t.status) + ' <span class="small muted">（当前角色只读）</span>') + '</div>' +
+      '<div class="k">操作记录</div><div class="v small">' + (historyHtml || '<span class="muted">暂无操作记录</span>') + '</div></div>' +
+      '</div><div class="modal-foot">' + footHtml + '</div></div></div>';
+  } else if (state.modal.type === 'returnTicket') {
+    var rt = state.tickets.find(function (x) { return x.id === state.modal.id; });
+    if (!rt) { closeModal(); return; }
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal"><div class="modal-head"><h3>退回工单 · ' + esc(rt.id) + '</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="alert warn"><div class="small">退回后工单状态变为“已退回”，客服会在本人待办中看到退回原因并修改重提，便于统计“一次填对率”。</div></div>' +
+      '<div class="field mt12"><label>退回原因 <span class="req">*</span></label><select class="select" id="return-reason-select">' +
+      '<option>工单字段填写不准确</option><option>处理方案与知识库政策不一致</option><option>缺少必要信息</option><option>其他</option></select></div>' +
+      '<div class="field"><label>补充说明 <span class="small muted">（选填）</span></label><textarea class="textarea" id="return-note" rows="3" placeholder="请指出需要修改的具体字段，例如：是否保内判断有误，应核对订单。"></textarea></div>' +
+      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="confirmReturnTicket(\'' + rt.id + '\')">确认退回</button></div></div></div>';
+  } else if (state.modal.type === 'feedback') {
+    var reasons = ['答错了', '答漏了', '答偏了', '拒答错了', '其他'];
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal"><div class="modal-head"><h3>反馈话术问题</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label>问题类型 <span class="req">*</span></label>' +
+      reasons.map(function (r) {
+        return '<label class="row" style="margin-bottom:6px;cursor:pointer;"><input type="radio" name="fb-reason" value="' + r + '"> ' + r + '</label>';
+      }).join('') + '</div>' +
+      '<div class="field"><label>补充说明 <span class="small muted">（选填）</span></label><textarea class="textarea" id="fb-note" rows="3" placeholder="例如：漏了维修价格，或者把保内条件说错了。"></textarea></div>' +
+      '<div class="alert"><div class="small">提交后会进入配置管理员的“待优化问题”列表，由管理员确认并处理，形成反馈闭环。</div></div>' +
+      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="submitFeedback()">提交反馈</button></div></div></div>';
   } else if (state.modal.type === 'scriptNew') {
     root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
       '<div class="modal"><div class="modal-head"><h3>新增话术 / 知识条目</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
@@ -1201,9 +1287,36 @@ function fallbackCopy(text) {
   ta.remove();
 }
 function setFeedback(type) {
-  state.feedback = type;
+  if (type === 'up') {
+    state.feedback = 'up';
+    render();
+    showToast('已记录：有帮助');
+    return;
+  }
+  state.modal = { type: 'feedback' };
+  renderModal();
+}
+function submitFeedback() {
+  var reasonEl = document.querySelector('input[name="fb-reason"]:checked');
+  var noteEl = document.getElementById('fb-note');
+  if (!reasonEl) { showToast('请选择问题原因'); return; }
+  var d = new Date();
+  var stamp = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  var seq = String(state.feedbackCases.length + 1).padStart(3, '0');
+  state.feedbackCases.unshift({
+    id: 'FB-' + stamp + '-' + seq,
+    question: '学伴 S6 屏幕碎了换屏多少钱？',
+    answer: state.genState === 'refused' ? REFUSED_TEXT : SCRIPT_TEXT,
+    reason: reasonEl.value,
+    note: noteEl ? noteEl.value.trim() : '',
+    time: '12-28 ' + nowTime(),
+    agent: '小林',
+    status: '待处理'
+  });
+  state.feedback = 'down';
+  closeModal();
   render();
-  showToast(type === 'up' ? '已记录：有帮助' : '已记录：有问题，会用于改进知识库');
+  showToast('已提交问题反馈，进入“待优化问题”列表');
 }
 function markTransfer() {
   var el = document.getElementById('transfer-state');
@@ -1214,12 +1327,12 @@ function generateTicketDraft() {
   if (!state.sessionImported) { showToast('请先导入会话'); return; }
   if (state.genState === 'loading' || state.genState === 'idle') return;
   var fields = [
-    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…' },
-    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了' },
-    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', ai: false, modified: false, conf: null, evidence: '' },
-    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）' },
-    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', ai: false, modified: false, conf: null, evidence: '' },
-    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1' }
+    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', original: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…' },
+    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', original: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了' },
+    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '' },
+    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', original: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）' },
+    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '' },
+    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', original: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1' }
   ];
   state.ticketDraft = { templateId: 'tpl-repair', fields: fields };
   state.drawerOpen = true;
@@ -1240,8 +1353,12 @@ function submitTicket() {
   var seq = String(state.tickets.filter(function (t) { return t.id.indexOf('TK-20261224-') === 0; }).length + 1).padStart(3, '0');
   var id = 'TK-20261224-' + seq;
   var fields = {};
-  state.ticketDraft.fields.forEach(function (f) { fields[f.label] = f.value; });
-  var modified = state.ticketDraft.fields.some(function (f) { return f.modified || !f.ai; });
+  var aiFields = {};
+  state.ticketDraft.fields.forEach(function (f) {
+    fields[f.label] = f.value;
+    aiFields[f.label] = (f.original != null) ? f.original : '';
+  });
+  var modified = state.ticketDraft.fields.some(function (f) { return String(f.value) !== String(f.original || ''); });
   var ticket = {
     id: id,
     template: '售后维修工单',
@@ -1251,7 +1368,12 @@ function submitTicket() {
     status: '待处理',
     summary: (fields['机型'] || '') + ' · ' + (fields['故障类型'] || ''),
     modified: modified,
-    fields: fields
+    fields: fields,
+    aiFields: aiFields,
+    history: [
+      { time: '12-24 ' + nowTime(), actor: '客服 小林', action: '提交工单', note: modified ? '客服修改或补全 AI 草稿后提交' : '直接采纳 AI 草稿' },
+      { time: '12-24 ' + nowTime(), actor: '系统', action: '进入待处理', note: '' }
+    ]
   };
   state.tickets.unshift(ticket);
   state.lastTicket = id;
@@ -1296,7 +1418,7 @@ function renderTickets() {
     if (state.role === 'agent') return t.agent === '小林';
     return true;
   });
-  var statuses = ['待处理', '处理中', '已完成'];
+  var statuses = ['待处理', '处理中', '已完成', '已退回'];
   var templateNames = uniqValues(state.tickets.map(function (t) { return t.template; }));
   var shops = uniqValues(state.tickets.map(function (t) { return t.shop; }));
   var agents = uniqValues(state.tickets.map(function (t) { return t.agent; }));
@@ -1308,7 +1430,7 @@ function renderTickets() {
       '<td>' + esc(t.template) + '</td>' +
       '<td>' + esc(t.shop) + '</td>' +
       '<td>' + esc(t.summary) + '</td>' +
-      '<td><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '处理中' ? '' : 'warn')) + '">' + esc(t.status) + '</span></td>' +
+      '<td><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '已退回' ? 'err' : (t.status === '处理中' ? '' : 'warn'))) + '">' + esc(t.status) + '</span></td>' +
       '<td>' + esc(t.agent) + '</td>' +
       '<td>' + esc(t.time) + '</td>' +
       '<td>' + (t.modified ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
@@ -1318,8 +1440,17 @@ function renderTickets() {
     ? '当前角色：一线客服，仅展示本人提交的工单。'
     : (state.role === 'qa' ? '当前角色：质检部门，只读查看工单，支持按条件筛选并一键导出全部工单为 Excel。' : '当前角色：售后主管，可查看授权店铺全部工单并修改状态。');
   var exportBtn = state.role === 'qa'
-    ? '<button class="btn" id="export-tickets-btn" onclick="exportAllTickets()">导出全部工单（Excel）</button>'
+    ? '<button class="btn" id="export-tickets-btn" onclick="exportAllTickets()" title="含订单号等敏感字段，导出时自动脱敏并记录审计日志">导出全部工单（Excel）</button>'
     : '';
+  var exportLogHtml = '';
+  if (state.role === 'qa') {
+    var logRows = state.exportLogs.map(function (lg) {
+      return '<tr><td>' + esc(lg.time) + '</td><td>' + esc(lg.actor) + '</td><td>' + esc(lg.scope) + '</td><td>' + esc(lg.count) + '</td><td>' + esc(lg.filename) + '</td><td>' + esc(lg.note) + '</td></tr>';
+    }).join('');
+    exportLogHtml = '<div class="panel mt12"><div class="panel-head"><span>导出审计记录</span><span class="small muted">仅质检角色可见 · 敏感字段已脱敏</span></div>' +
+      '<div class="scroll-x"><table class="grid"><thead><tr><th>导出时间</th><th>操作人</th><th>导出范围</th><th>条数</th><th>文件名</th><th>脱敏与审计说明</th></tr></thead>' +
+      '<tbody>' + (logRows || '<tr><td colspan="6"><div class="empty-box">暂无导出记录。点击右上角“导出全部工单（Excel）”后会在此留痕。</div></td></tr>') + '</tbody></table></div></div>';
+  }
   return '<div class="page-head"><div><h1>工单管理</h1><div class="page-sub">' + roleSub + '</div></div>' +
     '<div class="head-actions">' +
     (activeCount ? '<span class="tag warn">已启用 ' + activeCount + ' 个筛选条件</span>' : '') +
@@ -1338,7 +1469,8 @@ function renderTickets() {
     '<div class="panel"><div class="panel-head"><span>工单列表</span><span class="small muted">点击任意行查看工单详情</span></div>' +
     '<div class="scroll-x"><table class="grid"><thead><tr><th>工单号</th><th>模板</th><th>店铺</th><th>客户/问题摘要</th><th>状态</th><th>提交人</th><th>提交时间</th><th>AI 草稿</th></tr></thead>' +
     '<tbody>' + (rows || '<tr><td colspan="8"><div class="empty-box">暂无符合筛选条件的工单，请调整筛选条件或点击“重置”。</div></td></tr>') + '</tbody></table></div></div>' +
-    '<div class="alert mt12"><div class="small">口径提示：工单“一次填对”指首次提交后未被主管退回、且关键字段未被修改。当前页面只展示原型数据。</div></div>';
+    exportLogHtml +
+    '<div class="alert mt12"><div class="small">口径提示：工单“一次填对”指首次提交后未被主管退回、且关键字段未被修改。导出含订单号等敏感字段，仅限质检授权使用，导出时自动脱敏并记录审计日志。</div></div>';
 }
 function applyTicketFilters() {
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
@@ -1357,6 +1489,17 @@ function resetTicketFilters() {
   render();
   showToast('已重置筛选条件');
 }
+function maskSensitiveValue(key, value) {
+  var v = String(value == null ? '' : value);
+  if (!v) return '';
+  if (/订单号|手机号|电话|联系人/.test(key)) {
+    if (v.length <= 4) return '****';
+    if (v.length <= 8) return v.slice(0, 2) + '****' + v.slice(-2);
+    return v.slice(0, 4) + '****' + v.slice(-4);
+  }
+  if (/地址/.test(key)) return v.length > 8 ? v.slice(0, 6) + '****' + v.slice(-2) : '****';
+  return v;
+}
 function buildTicketExportData() {
   var all = state.tickets.slice();
   var baseHeaders = ['工单号', '工单模板', '店铺', '客户/问题摘要', '状态', '提交人', '提交时间', 'AI 草稿修改情况'];
@@ -1366,27 +1509,15 @@ function buildTicketExportData() {
       if (fieldKeys.indexOf(k) === -1) fieldKeys.push(k);
     });
   });
-  var headers = baseHeaders.concat(fieldKeys);
+  var maskedHeaders = fieldKeys.map(function (k) { return /订单号|手机号|电话|地址|联系人/.test(k) ? k + '（脱敏）' : k; });
+  var headers = baseHeaders.concat(maskedHeaders);
   var rows = all.map(function (t) {
     return [t.id, t.template, t.shop, t.summary, t.status, t.agent, t.time, t.modified ? '已修改 AI 草稿' : '直接采纳 AI 草稿']
-      .concat(fieldKeys.map(function (k) { return (t.fields && t.fields[k] != null) ? t.fields[k] : ''; }));
+      .concat(fieldKeys.map(function (k) { return maskSensitiveValue(k, (t.fields && t.fields[k] != null) ? t.fields[k] : ''); }));
   });
   var d = new Date();
   var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
   return { count: all.length, headers: headers, rows: rows, filename: '售后工单_' + stamp };
-}
-function writeTicketXlsx(data) {
-  var ws = XLSX.utils.aoa_to_sheet([data.headers].concat(data.rows));
-  ws['!cols'] = data.headers.map(function (h) {
-    if (h === '客户/问题摘要') return { wch: 30 };
-    if (h === '处理方案') return { wch: 48 };
-    if (h === '提交时间' || h === '购买时间') return { wch: 18 };
-    return { wch: Math.max(12, Math.min(24, String(h).length * 2 + 6)) };
-  });
-  var wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, '工单列表');
-  XLSX.writeFile(wb, data.filename + '.xlsx');
-  showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xlsx');
 }
 function downloadTicketXlsFallback(data) {
   var html = '<html><head><meta charset="UTF-8"></head><body><table border="1"><thead><tr>' +
@@ -1397,42 +1528,167 @@ function downloadTicketXlsFallback(data) {
     }).join('') +
     '</tbody></table></body></html>';
   var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  downloadBlob(blob, data.filename + '.xls');
+}
+function xmlEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch];
+  }).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+}
+function xlsxColName(n) {
+  var s = '';
+  while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+var CRC_TABLE = (function () {
+  var t = new Uint32Array(256);
+  for (var n = 0; n < 256; n++) {
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  var c = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function joinBytes(parts) {
+  var total = parts.reduce(function (sum, p) { return sum + p.length; }, 0);
+  var out = new Uint8Array(total);
+  var off = 0;
+  parts.forEach(function (p) { out.set(p, off); off += p.length; });
+  return out;
+}
+function buildXlsxBlob(data) {
+  var rowsXml = [data.headers].concat(data.rows).map(function (row, rIdx) {
+    var cells = row.map(function (val, cIdx) {
+      var ref = xlsxColName(cIdx + 1) + (rIdx + 1);
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(val) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + (rIdx + 1) + '">' + cells + '</row>';
+  }).join('');
+  var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rowsXml + '</sheetData></worksheet>';
+  var files = [
+    { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+    { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="工单列表" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+  ];
+  var enc = new TextEncoder();
+  var entries = [];
+  var offset = 0;
+  files.forEach(function (f) {
+    var nameBytes = enc.encode(f.name);
+    var bytes = enc.encode(f.content);
+    var crc = crc32(bytes);
+    var local = new Uint8Array(30 + nameBytes.length);
+    var lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x0021, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, bytes.length, true);
+    lv.setUint32(22, bytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    entries.push({ nameBytes: nameBytes, bytes: bytes, crc: crc, offset: offset });
+    offset += local.length + bytes.length;
+  });
+  var parts = [];
+  entries.forEach(function (e) {
+    var local = new Uint8Array(30 + e.nameBytes.length);
+    var lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x0021, true);
+    lv.setUint32(14, e.crc, true);
+    lv.setUint32(18, e.bytes.length, true);
+    lv.setUint32(22, e.bytes.length, true);
+    lv.setUint16(26, e.nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(e.nameBytes, 30);
+    parts.push(local, e.bytes);
+  });
+  var cdStart = offset;
+  var cdParts = [];
+  entries.forEach(function (e) {
+    var cd = new Uint8Array(46 + e.nameBytes.length);
+    var cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x0021, true);
+    cv.setUint32(16, e.crc, true);
+    cv.setUint32(20, e.bytes.length, true);
+    cv.setUint32(24, e.bytes.length, true);
+    cv.setUint16(28, e.nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, e.offset, true);
+    cd.set(e.nameBytes, 46);
+    cdParts.push(cd);
+  });
+  var cdSize = cdParts.reduce(function (sum, p) { return sum + p.length; }, 0);
+  var eocd = new Uint8Array(22);
+  var ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, cdStart, true);
+  ev.setUint16(20, 0, true);
+  var all = joinBytes(parts.concat(cdParts, [eocd]));
+  return new Blob([all], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function downloadBlob(blob, filename) {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = data.filename + '.xls';
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xls');
-}
-function loadXlsxLib(cb) {
-  if (window.XLSX) { cb(true); return; }
-  if (window.__xlsxLoading) { window.__xlsxLoading.push(cb); return; }
-  window.__xlsxLoading = [cb];
-  var script = document.createElement('script');
-  var done = false;
-  function finish(ok) {
-    if (done) return;
-    done = true;
-    var cbs = window.__xlsxLoading || [];
-    window.__xlsxLoading = null;
-    cbs.forEach(function (fn) { fn(ok && !!window.XLSX); });
-  }
-  script.src = 'https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-  script.onload = function () { finish(true); };
-  script.onerror = function () { finish(false); };
-  setTimeout(function () { if (!done) finish(false); }, 4000);
-  document.head.appendChild(script);
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 function exportAllTickets() {
   var data = buildTicketExportData();
   if (!data.count) { showToast('暂无可导出的工单'); return; }
-  if (window.XLSX) { writeTicketXlsx(data); return; }
-  showToast('正在准备 Excel 导出…');
-  loadXlsxLib(function (ok) {
-    if (ok && window.XLSX) writeTicketXlsx(data);
-    else downloadTicketXlsFallback(data);
+  var logSeq = String(state.exportLogs.length + 1).padStart(3, '0');
+  state.exportLogs.unshift({
+    id: 'EXP-' + logSeq,
+    time: '12-28 ' + nowTime(),
+    actor: '质检部门 · 王质检',
+    scope: '全部工单（不受筛选影响）',
+    count: data.count,
+    filename: data.filename,
+    note: '订单号已脱敏；操作已写入审计日志'
   });
+  render();
+  try {
+    var blob = buildXlsxBlob(data);
+    downloadBlob(blob, data.filename + '.xlsx');
+    showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xlsx');
+  } catch (e) {
+    downloadTicketXlsFallback(data);
+    showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xls');
+  }
 }
 function openTicket(id) {
   state.modal = { type: 'ticket', id: id };
@@ -1440,12 +1696,70 @@ function openTicket(id) {
 }
 function changeTicketStatus(id, status) {
   var t = state.tickets.find(function (x) { return x.id === id; });
-  if (!t) return;
+  if (!t || t.status === status) return;
   t.status = status;
+  t.history = t.history || [];
+  t.history.push({ time: '12-28 ' + nowTime(), actor: '主管 陈主管', action: '状态改为' + status, note: '' });
   render();
   state.modal = { type: 'ticket', id: id };
   renderModal();
   showToast('工单状态已改为：' + status);
+}
+function openReturnTicket(id) {
+  state.modal = { type: 'returnTicket', id: id };
+  renderModal();
+}
+function confirmReturnTicket(id) {
+  var t = state.tickets.find(function (x) { return x.id === id; });
+  if (!t) return;
+  var sel = document.getElementById('return-reason-select');
+  var noteEl = document.getElementById('return-note');
+  var reason = (sel ? sel.value : '');
+  var note = noteEl ? noteEl.value.trim() : '';
+  if (note) reason += '：' + note;
+  t.status = '已退回';
+  t.returnReason = reason;
+  t.history = t.history || [];
+  t.history.push({ time: '12-28 ' + nowTime(), actor: '主管 陈主管', action: '退回工单', note: reason });
+  closeModal();
+  render();
+  state.modal = { type: 'ticket', id: id };
+  renderModal();
+  showToast('已退回工单：' + id + '，客服可修改后重新提交');
+}
+function resubmitTicket(id) {
+  var t = state.tickets.find(function (x) { return x.id === id; });
+  if (!t) return;
+  var inputs = document.querySelectorAll('.ticket-edit');
+  var missing = [];
+  var updates = {};
+  inputs.forEach(function (inp) {
+    var k = inp.getAttribute('data-field');
+    var v = inp.value.trim();
+    if (!v) missing.push(k);
+    updates[k] = v;
+  });
+  if (missing.length) {
+    showToast('还有字段未填写：' + missing.join('、'));
+    return;
+  }
+  var changedKeys = [];
+  Object.keys(updates).forEach(function (k) {
+    if (String(t.fields[k] || '') !== updates[k]) changedKeys.push(k);
+    t.fields[k] = updates[k];
+  });
+  t.status = '待处理';
+  t.modified = true;
+  t.history = t.history || [];
+  t.history.push({
+    time: '12-28 ' + nowTime(),
+    actor: '客服 小林',
+    action: '修改后重新提交',
+    note: changedKeys.length ? '修改字段：' + changedKeys.join('、') : '核对后未修改字段，重新提交'
+  });
+  closeModal();
+  render();
+  showToast('工单已重新提交：' + id + '，状态回到待处理');
 }
 
 /* ============================================================
@@ -1663,6 +1977,52 @@ function addTemplate() {
   state.selectedTemplate = id;
   render();
   showToast('已新建模板，请修改名称并添加字段');
+}
+
+/* ============================================================
+   页面：配置中心-待优化问题
+============================================================ */
+function renderFeedbackCases() {
+  var pending = state.feedbackCases.filter(function (f) { return f.status === '待处理'; }).length;
+  var done = state.feedbackCases.length - pending;
+  var rows = state.feedbackCases.map(function (f) {
+    var snippet = f.answer.length > 46 ? f.answer.slice(0, 46) + '…' : f.answer;
+    return '<tr>' +
+      '<td><b>' + esc(f.question) + '</b><div class="small muted">' + esc(f.id) + ' · ' + esc(f.agent) + ' · ' + esc(f.time) + '</div></td>' +
+      '<td title="' + esc(f.answer) + '">' + esc(snippet) + '</td>' +
+      '<td><span class="tag warn">' + esc(f.reason) + '</span></td>' +
+      '<td>' + (f.note ? esc(f.note) : '<span class="muted small">未填写</span>') + '</td>' +
+      '<td><span class="tag ' + (f.status === '待处理' ? 'warn' : 'ok') + '">' + esc(f.status) + '</span>' +
+      (f.handler ? '<div class="small muted" style="margin-top:4px;">' + esc(f.handler) + (f.resolvedAt ? ' · ' + esc(f.resolvedAt) : '') + '</div>' : '') + '</td>' +
+      '<td>' + (f.status === '待处理'
+        ? '<button class="btn small primary" onclick="resolveFeedback(\'' + f.id + '\')">标记已处理</button>'
+        : '<button class="btn small" onclick="reopenFeedback(\'' + f.id + '\')">重新打开</button>') + '</td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="page-head"><div><h1>配置中心 · 待优化问题</h1><div class="page-sub">收集一线客服对 AI 话术的问题反馈，由管理员确认并处理，形成“反馈—处理—优化”的闭环。</div></div>' +
+    '<div class="head-actions"><span class="tag warn">待处理 ' + pending + ' 条</span><span class="tag">已处理 ' + done + ' 条</span></div></div>' +
+    '<div class="panel"><div class="panel-head"><span>客服反馈列表</span><span class="small muted">共 ' + state.feedbackCases.length + ' 条 · 按提交时间倒序</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>客户问题 / 来源</th><th>AI 话术摘要</th><th>反馈原因</th><th>补充说明</th><th>状态</th><th>操作</th></tr></thead>' +
+    '<tbody>' + (rows || '<tr><td colspan="6"><div class="empty-box">暂未收到问题反馈。客服在工作台点击“有问题”后会出现在这里。</div></td></tr>') + '</tbody></table></div></div>' +
+    '<div class="alert mt12"><div class="small"><b>处理建议：</b>确认问题后，补充或修正对应的话术/知识条目，再回到本页标记“已处理”，方便统计反馈闭环效率。</div></div>';
+}
+function resolveFeedback(id) {
+  var f = state.feedbackCases.find(function (x) { return x.id === id; });
+  if (!f) return;
+  f.status = '已处理';
+  f.handler = '配置管理员';
+  f.resolvedAt = nowTime();
+  render();
+  showToast('已标记处理：' + id);
+}
+function reopenFeedback(id) {
+  var f = state.feedbackCases.find(function (x) { return x.id === id; });
+  if (!f) return;
+  f.status = '待处理';
+  f.handler = '';
+  f.resolvedAt = '';
+  render();
+  showToast('已重新打开：' + id);
 }
 
 /* ============================================================
