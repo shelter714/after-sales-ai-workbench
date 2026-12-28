@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>售后 AI 工作台 · 低保真原型 v0.1</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #1c1c1c;
+    background: #ececec;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  button, input, select, textarea { font-family: inherit; }
+  .app {
+    display: grid;
+    grid-template-columns: 224px 1fr;
+    grid-template-rows: 56px 1fr;
+    height: 100vh;
+    min-width: 1120px;
+    background: #fafafa;
+  }
+
+  /* ===== 顶栏 ===== */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #c4c4c4;
+    z-index: 30;
+  }
+  .logo-box {
+    width: 30px; height: 30px;
+    border: 1px solid #555;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; background: #f0f0f0;
+  }
+  .brand-name { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+  .wire-badge {
+    font-size: 11px; color: #555;
+    border: 1px dashed #9a9a9a;
+    padding: 2px 7px;
+    background: #f7f7f7;
+  }
+  .top-spacer { flex: 1; }
+  .top-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #555; }
+  .top-field select {
+    border: 1px solid #b5b5b5; background: #fff;
+    padding: 5px 8px; font-size: 12px; border-radius: 2px; color: #222;
+  }
+  .top-user {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid #8a8a8a; background: #ececec;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600;
+  }
+
+  /* ===== 侧边栏 ===== */
+  .sidebar {
+    grid-column: 1; grid-row: 2;
+    background: #f4f4f4;
+    border-right: 1px solid #c8c8c8;
+    padding: 12px 10px;
+    overflow-y: auto;
+  }
+  .side-caption {
+    font-size: 11px; color: #777;
+    padding: 6px 8px 5px;
+    letter-spacing: .5px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #333;
+    text-decoration: none;
+    margin-bottom: 4px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .nav-item:hover { background: #eaeaea; }
+  .nav-item.active {
+    background: #dfdfdf;
+    border-color: #b3b3b3;
+    font-weight: 600;
+    color: #111;
+  }
+  .nav-icon {
+    width: 18px; text-align: center;
+    font-size: 12px; color: #666;
+    flex: 0 0 18px;
+  }
+  .side-divider { height: 1px; background: #d6d6d6; margin: 10px 4px; }
+  .side-note {
+    margin: 12px 6px 0;
+    padding: 8px;
+    border: 1px dashed #b5b5b5;
+    font-size: 11px; color: #666;
+    line-height: 1.65;
+    background: #fafafa;
+  }
+
+  /* ===== 主内容 ===== */
+  .main {
+    grid-column: 2; grid-row: 2;
+    overflow: auto;
+    padding: 16px 18px 28px;
+    background: #fafafa;
+  }
+  .page-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; margin-bottom: 12px;
+  }
+  .page-head h1 { margin: 0 0 3px; font-size: 18px; }
+  .page-sub { color: #666; font-size: 12px; }
+  .head-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* ===== 通用组件 ===== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 6px 11px;
+    font-size: 12px;
+    color: #222;
+    background: #fff;
+    border: 1px solid #9f9f9f;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #efefef; }
+  .btn.primary { background: #222; color: #fff; border-color: #222; }
+  .btn.primary:hover { background: #3a3a3a; }
+  .btn.small { padding: 3px 7px; font-size: 11px; }
+  .btn.ghost { border-style: dashed; color: #444; }
+  .btn:disabled { background: #ededed; color: #9a9a9a; border-color: #cfcfcf; cursor: not-allowed; }
+  .btn.link {
+    border: none; background: transparent; padding: 0;
+    text-decoration: underline; color: #333; font-size: 12px;
+  }
+  .panel {
+    border: 1px solid #c7c7c7;
+    background: #fff;
+    border-radius: 4px;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 11px;
+    border-bottom: 1px solid #d6d6d6;
+    background: #f6f6f6;
+    font-size: 13px; font-weight: 600;
+  }
+  .panel-body { padding: 12px; }
+  .muted { color: #6f6f6f; }
+  .small { font-size: 11px; }
+  .mt8 { margin-top: 8px; }
+  .mt12 { margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row.wrap { flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid #bdbdbd;
+    background: #f4f4f4;
+    color: #444;
+    font-size: 11px;
+    border-radius: 2px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .tag.dark { background: #333; color: #fff; border-color: #333; }
+  .tag.ai { border-style: dashed; background: #fbfbfb; }
+  .tag.warn { background: #fff6d8; border-color: #c6a13b; color: #5c4500; }
+  .tag.ok { background: #eef3ee; border-color: #9eb29e; color: #355235; }
+  .tag.err { background: #fbe9e9; border-color: #c89a9a; color: #6b2222; }
+  .alert {
+    padding: 9px 11px;
+    border: 1px solid #bdbdbd;
+    background: #f6f6f6;
+    border-radius: 3px;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .alert.warn { background: #fff8df; border-color: #c9a227; }
+  .alert.error { background: #fdeeee; border-color: #c97b7b; }
+  .alert.ok { background: #eff4ef; border-color: #99ad99; }
+  .alert .alert-title { font-weight: 700; margin-bottom: 3px; }
+  .input, .select, .textarea {
+    width: 100%;
+    border: 1px solid #b9b9b9;
+    background: #fff;
+    padding: 6px 8px;
+    font-size: 12.5px;
+    border-radius: 2px;
+    color: #222;
+  }
+  .textarea { resize: vertical; min-height: 72px; line-height: 1.6; }
+  .input:focus, .select:focus, .textarea:focus { outline: 2px solid #999; outline-offset: -1px; }
+  .field { margin-bottom: 10px; }
+  .field > label { display: block; font-size: 12px; color: #444; margin-bottom: 4px; }
+  .req { color: #8f1f1f; margin-left: 2px; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.grid th, table.grid td {
+    text-align: left; padding: 8px 10px;
+    border-bottom: 1px solid #dedede;
+    vertical-align: top;
+  }
+  table.grid th { background: #f6f6f6; font-weight: 600; color: #444; white-space: nowrap; }
+  table.grid tr.clickable { cursor: pointer; }
+  table.grid tr.clickable:hover td { background: #f4f4f4; }
+  .empty-box {
+    border: 1px dashed #b9b9b9;
+    background: #fbfbfb;
+    padding: 18px;
+    text-align: center;
+    color: #777;
+    font-size: 12px;
+    border-radius: 3px;
+  }
+  .divider { height: 1px; background: #e0e0e0; margin: 10px 0; }
+
+  /* ===== 工作台 ===== */
+  .wb-toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .wb-grid {
+    display: grid;
+    grid-template-columns: minmax(360px, 1.05fr) minmax(400px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .chat-panel {
+    height: calc(100vh - 186px);
+    min-height: 500px;
+    display: flex; flex-direction: column;
+  }
+  .chat-meta {
+    display: flex; flex-wrap: wrap; gap: 6px 12px;
+    padding: 7px 11px;
+    background: #f7f7f7;
+    border-bottom: 1px solid #dcdcdc;
+    font-size: 11px; color: #555;
+  }
+  .chat-list {
+    flex: 1; overflow-y: auto;
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: #fcfcfc;
+  }
+  .bubble-row { display: flex; }
+  .bubble-row.customer { justify-content: flex-start; }
+  .bubble-row.agent { justify-content: flex-end; }
+  .bubble {
+    max-width: 82%;
+    border: 1px solid #bdbdbd;
+    background: #fff;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  .bubble-row.agent .bubble { background: #e9e9e9; border-color: #b3b3b3; }
+  .bubble-meta { font-size: 10px; color: #777; margin-bottom: 3px; display: flex; gap: 8px; }
+  .chat-foot {
+    padding: 8px 11px;
+    border-top: 1px solid #d8d8d8;
+    background: #f7f7f7;
+    font-size: 11px; color: #666;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .import-cards { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+  .import-card {
+    border: 1px dashed #a9a9a9;
+    background: #fff;
+    padding: 14px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .import-card:hover { background: #f1f1f1; }
+  .import-card .ic-title { font-weight: 600; margin-bottom: 3px; }
+  .ai-panel { min-height: 360px; }
+  .ai-placeholder {
+    border: 1px dashed #bdbdbd;
+    background: #fbfbfb;
+    padding: 26px 16px;
+    text-align: center;
+    color: #777;
+    border-radius: 3px;
+  }
+  .script-card {
+    border: 1px solid #8f8f8f;
+    background: #fff;
+    border-radius: 4px;
+    padding: 11px 12px;
+    font-size: 13.5px;
+    line-height: 1.75;
+  }
+  .script-actions { display: flex; align-items: center; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .basis {
+    border: 1px dashed #b3b3b3;
+    background: #f7f7f7;
+    border-radius: 3px;
+    padding: 10px 11px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .basis-title { font-weight: 600; margin-bottom: 4px; }
+  .ref-item {
+    background: #fff;
+    border: 1px solid #d2d2d2;
+    border-radius: 2px;
+    padding: 7px 9px;
+    margin-top: 6px;
+  }
+  .ref-head { font-size: 11px; color: #555; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 8px; }
+  .ref-text { font-size: 12px; color: #333; line-height: 1.65; }
+  .skeleton {
+    height: 14px; background: #e6e6e6; border-radius: 2px; margin-bottom: 9px;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+  /* ===== 抽屉 ===== */
+  .drawer {
+    position: fixed; top: 56px; right: 0; bottom: 0;
+    width: 450px;
+    background: #fff;
+    border-left: 1px solid #999;
+    box-shadow: -8px 0 22px rgba(0,0,0,.10);
+    z-index: 20;
+    display: flex; flex-direction: column;
+  }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px;
+    border-bottom: 1px solid #cfcfcf;
+    background: #f3f3f3;
+  }
+  .drawer-head h3 { margin: 0; font-size: 14px; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 12px 14px; }
+  .drawer-foot {
+    padding: 10px 14px;
+    border-top: 1px solid #cfcfcf;
+    background: #f7f7f7;
+  }
+  .field-row {
+    border: 1px solid #d6d6d6;
+    border-radius: 3px;
+    padding: 8px;
+    margin-bottom: 8px;
+    background: #fff;
+  }
+  .field-row.missing { border-color: #c39a22; background: #fffaf0; }
+  .field-label-line {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 5px;
+  }
+  .field-label-line .fl { font-size: 12px; font-weight: 600; }
+  .ai-badge {
+    font-size: 10px; padding: 1px 5px; border-radius: 2px;
+    border: 1px dashed #999; color: #555; background: #fafafa;
+  }
+  .ai-badge.manual { border-style: solid; border-color: #b3b3b3; background: #efefef; }
+  .field-evidence {
+    margin-top: 5px; font-size: 11px; color: #666;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .missing-tip { color: #7a5700; font-size: 11px; margin-top: 4px; }
+
+  /* ===== 质检 ===== */
+  .qa-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+  .qa-list { max-height: calc(100vh - 190px); overflow-y: auto; }
+  .qa-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e0e0e0;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+  .qa-item:hover { background: #f6f6f6; }
+  .qa-item.active { background: #ececec; border-left-color: #555; }
+  .qa-item .qa-id { font-weight: 600; font-size: 12.5px; margin-bottom: 2px; }
+  .qa-item .qa-meta { font-size: 11px; color: #666; }
+  .qa-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .score-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid #e6e6e6;
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-label { font-size: 12.5px; color: #333; }
+  .score-opts { display: flex; gap: 4px; }
+  .score-opt input { display: none; }
+  .score-opt span {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px;
+    border: 1px solid #b9b9b9; background: #fff;
+    cursor: pointer; font-size: 12px; border-radius: 2px;
+  }
+  .score-opt input:checked + span { background: #333; color: #fff; border-color: #333; font-weight: 600; }
+
+  /* ===== 看板 ===== */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .metric-card {
+    border: 1px solid #c9c9c9; background: #fff; border-radius: 4px;
+    padding: 12px 13px;
+  }
+  .metric-label { font-size: 12px; color: #555; margin-bottom: 4px; }
+  .metric-value { font-size: 25px; font-weight: 700; letter-spacing: -.5px; line-height: 1.25; }
+  .metric-value small { font-size: 12px; font-weight: 400; color: #666; }
+  .metric-foot { font-size: 11px; color: #666; margin-top: 5px; }
+  .metric-foot .up { color: #355235; }
+  .dash-cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: start; }
+  .bar-row { display: grid; grid-template-columns: 110px 1fr 42px; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+  .bar-track { height: 10px; border: 1px solid #bdbdbd; background: #f4f4f4; }
+  .bar-fill { height: 100%; background: #7c7c7c; }
+
+  /* ===== 模板配置 ===== */
+  .tpl-grid { display: grid; grid-template-columns: 250px 1fr; gap: 14px; align-items: start; }
+  .tpl-list-item {
+    padding: 10px 12px; border-bottom: 1px solid #e0e0e0; cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+  .tpl-list-item:hover { background: #f6f6f6; }
+  .tpl-list-item.active { background: #ececec; border-left-color: #555; }
+  .tpl-list-item .t-name { font-weight: 600; font-size: 12.5px; margin-bottom: 2px; }
+  .tpl-list-item .t-meta { font-size: 11px; color: #666; }
+  .field-table input[type="text"], .field-table select { width: 100%; border: 1px solid #bdbdbd; padding: 4px 6px; font-size: 12px; background: #fff; }
+  .add-field-row { display: grid; grid-template-columns: 1.4fr 1fr .7fr .8fr auto; gap: 8px; align-items: center; margin-top: 10px; }
+
+  /* ===== 弹窗 / Toast ===== */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.30);
+    z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal {
+    width: min(650px, 94vw); max-height: 88vh;
+    background: #fff; border: 1px solid #8f8f8f; border-radius: 4px;
+    box-shadow: 0 12px 34px rgba(0,0,0,.20);
+    display: flex; flex-direction: column;
+  }
+  .modal.wide { width: min(760px, 94vw); }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px; border-bottom: 1px solid #cfcfcf; background: #f3f3f3;
+  }
+  .modal-head h3 { margin: 0; font-size: 14px; }
+  .modal-body { padding: 13px 14px; overflow-y: auto; }
+  .modal-foot {
+    padding: 10px 14px; border-top: 1px solid #cfcfcf; background: #f7f7f7;
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  }
+  .tab-row { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid #d8d8d8; }
+  .tab-btn {
+    border: 1px solid transparent; border-bottom: none; background: transparent;
+    padding: 6px 11px; cursor: pointer; font-size: 12.5px; color: #555;
+    border-radius: 3px 3px 0 0; margin-bottom: -1px;
+  }
+  .tab-btn.active { background: #fff; border-color: #c9c9c9; color: #111; font-weight: 600; }
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(8px);
+    background: #222; color: #fff; padding: 9px 16px; border-radius: 4px;
+    font-size: 12.5px; z-index: 99; opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    max-width: 70vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .diff-old { color: #6f6f6f; text-decoration: line-through; }
+  .diff-new { color: #1c1c1c; font-weight: 600; }
+  .kv { display: grid; grid-template-columns: 96px 1fr; gap: 7px 10px; font-size: 12.5px; }
+  .kv .k { color: #666; }
+  .kv .v { color: #222; }
+  .scroll-x { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== 顶栏 ===== -->
+  <header class="topbar">
+    <div class="logo-box">▦</div>
+    <div class="brand-name">售后 AI 工作台</div>
+    <span class="wire-badge">低保真原型 v0.1 · 灰阶线框 · 仅演示主流程</span>
+    <div class="top-spacer"></div>
+    <div class="top-field">
+      <span>店铺</span>
+      <select id="shop-select" aria-label="切换店铺">
+        <option>学伴旗舰店 · 抖音</option>
+        <option>学伴专卖店 · 淘宝</option>
+        <option>学伴官方店 · 京东</option>
+      </select>
+    </div>
+    <div class="top-field">
+      <span>角色</span>
+      <select id="role-select" aria-label="切换角色" onchange="changeRole(this.value)">
+        <option value="agent">一线客服 · 小林</option>
+        <option value="supervisor">售后主管 · 陈主管</option>
+        <option value="qa">质检部门 · 王质检</option>
+        <option value="admin">企业配置管理员 · 管理员</option>
+      </select>
+    </div>
+    <button class="btn small ghost" onclick="resetDemo()">重置演示</button>
+    <div class="top-user" id="top-user">林</div>
+  </header>
+
+  <!-- ===== 侧边栏 ===== -->
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <!-- ===== 主内容 ===== -->
+  <main class="main" id="page"></main>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* ============================================================
+   状态与常量
+============================================================ */
+const SAMPLE_MESSAGES = [
+  { sender: 'customer', text: '你好，我的学伴 S6 学习机屏幕碎了，换屏多少钱？', ts: '10:00:05' },
+  { sender: 'agent', text: '您好，请问设备购买多久了？还在保修期内吗？', ts: '10:00:20' },
+  { sender: 'customer', text: '买了大概半年吧，订单号我找一下，屏幕是孩子摔的。', ts: '10:00:35' },
+  { sender: 'agent', text: '好的，我先帮您看一下碎屏维修的政策。', ts: '10:00:48' }
+];
+
+const SCRIPT_TEXT = '您好，学伴 S6 屏幕碎裂属于人为损坏，不在免费保修范围内。屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。请问您的设备购买时间大概是什么时候？订单号方便提供一下吗？我这边帮您登记售后维修工单。';
+const REFUSED_TEXT = '抱歉，这个问题我这边暂时没有查到对应的售后政策，为确保准确，我先帮您转接售后专员进一步确认，请稍等。';
+
+const ROLES = {
+  agent: { label: '一线客服 · 小林', short: '林', home: '/workbench' },
+  supervisor: { label: '售后主管 · 陈主管', short: '陈', home: '/tickets' },
+  qa: { label: '质检部门 · 王质检', short: '王', home: '/qa' },
+  admin: { label: '企业配置管理员 · 管理员', short: '管', home: '/admin/templates' }
+};
+
+const NAV = [
+  { path: '/workbench', label: '客服工作台', icon: '▤', roles: ['agent', 'supervisor'] },
+  { path: '/tickets', label: '工单管理', icon: '▣', roles: ['agent', 'supervisor', 'qa'] },
+  { path: '/qa', label: '质检抽检', icon: '◉', roles: ['supervisor', 'qa'] },
+  { path: '/dashboard', label: '指标看板', icon: '◫', roles: ['agent', 'supervisor', 'qa'] },
+  { divider: true },
+  { path: '/admin/templates', label: '配置中心 · 工单模板', icon: '⚙', roles: ['admin'] },
+  { path: '/admin/scripts', label: '配置中心 · 话术库', icon: '≡', roles: ['admin'] }
+];
+
+function defaultTemplates() {
+  return [
+    {
+      id: 'tpl-repair', name: '售后维修工单', desc: '学习机硬件故障、碎屏、无法开机等维修场景', isDefault: true,
+      fields: [
+        { label: '机型', type: '文本', required: true, source: '会话抽取' },
+        { label: '故障类型', type: '下拉', required: true, source: '会话抽取' },
+        { label: '购买时间', type: '文本', required: true, source: '人工确认' },
+        { label: '是否保内', type: '下拉', required: true, source: '会话抽取' },
+        { label: '订单号', type: '文本', required: true, source: '人工确认' },
+        { label: '处理方案', type: '多行文本', required: true, source: 'AI 建议' }
+      ]
+    },
+    {
+      id: 'tpl-refund', name: '退货退款工单', desc: '七天无理由、质量问题退货场景', isDefault: false,
+      fields: [
+        { label: '订单号', type: '文本', required: true, source: '人工确认' },
+        { label: '退款原因', type: '下拉', required: true, source: '会话抽取' },
+        { label: '是否已寄回', type: '下拉', required: true, source: '人工确认' }
+      ]
+    },
+    {
+      id: 'tpl-exchange', name: '换货工单', desc: '到货破损、发错货、质量问题换货场景', isDefault: false,
+      fields: [
+        { label: '订单号', type: '文本', required: true, source: '人工确认' },
+        { label: '换货原因', type: '下拉', required: true, source: '会话抽取' },
+        { label: '寄回地址', type: '多行文本', required: false, source: '人工确认' }
+      ]
+    }
+  ];
+}
+
+const state = {
+  role: 'agent',
+  route: '/workbench',
+  modal: null,
+  sessionImported: false,
+  messages: [],
+  genState: 'idle',          // idle | loading | success | refused | error
+  demoMode: 'normal',        // normal | refused | error
+  feedback: null,
+  copied: false,
+  ticketDraft: null,
+  drawerOpen: false,
+  lastTicket: null,
+  selectedQa: 'S-20261224-001',
+  qaDraft: { accuracy: 0, basis: 0, ticket: 0, transfer: '' },
+  qaList: [
+    { id: 'S-20261224-001', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:38', ticket: 'TK-20261224-001', transferred: false, status: 'pending', scores: null, comment: '' },
+    { id: 'S-20261223-014', shop: '学伴专卖店', agent: '小周', time: '12-23 17:02', ticket: '—', transferred: true, status: 'pending', scores: null, comment: '' },
+    { id: 'S-20261223-009', shop: '学伴旗舰店', agent: '小林', time: '12-23 14:20', ticket: 'TK-20261223-005', transferred: false, status: 'done', scores: { accuracy: 4, basis: 4, ticket: 4, transfer: '合理' }, comment: '依据充分，处理方案清楚' }
+  ],
+  tickets: [
+    { id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', summary: '学伴 S6 · 屏幕碎裂', modified: true, fields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '2026-06-18', '是否保内': '否', '订单号': 'DD202606180031', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' } },
+    { id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', summary: '学伴 S6 · 无法开机', modified: false, fields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' } },
+    { id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', summary: '学伴 S5 · 电池异常', modified: true, fields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '否', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' } }
+  ],
+  templates: defaultTemplates(),
+  selectedTemplate: 'tpl-repair',
+  scripts: [
+    { id: 'SCR-001', title: '学伴学习机售后服务政策 v3.2', category: '售后政策', version: 'v3.2', status: '已上架', updated: '2026-12-10' },
+    { id: 'SCR-002', title: 'S6 常见故障排查手册', category: '故障排查', version: 'v1.8', status: '已上架', updated: '2026-12-08' },
+    { id: 'SCR-003', title: '学习机维修价格表（2026 Q4）', category: '维修价格', version: 'v2.1', status: '已上架', updated: '2026-12-01' },
+    { id: 'SCR-004', title: '客服禁用词与必说要点', category: '客服规范', version: 'v1.0', status: '已下架', updated: '2026-11-18' }
+  ],
+  importTab: 'paste',
+  importError: ''
+};
+
+/* ============================================================
+   基础工具
+============================================================ */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+  });
+}
+function parseHash() {
+  var h = location.hash.replace(/^#/, '');
+  return h || '';
+}
+function allowedNavs() {
+  return NAV.filter(function (n) { return !n.divider && n.roles.indexOf(state.role) !== -1; });
+}
+function canAccess(path) {
+  return allowedNavs().some(function (n) { return n.path === path; });
+}
+function navigate(path) {
+  if (location.hash === '#' + path) {
+    state.route = path;
+    render();
+  } else {
+    location.hash = path;
+  }
+}
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+}
+function nowTime() {
+  var d = new Date();
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mm = String(d.getMinutes()).padStart(2, '0');
+  return hh + ':' + mm;
+}
+
+/* ============================================================
+   路由与全局渲染
+============================================================ */
+function onHashChange() {
+  var p = parseHash();
+  if (!p) {
+    navigate(ROLES[state.role].home);
+    return;
+  }
+  if (!canAccess(p)) {
+    showToast('当前角色无权访问该页面，已返回默认首页');
+    navigate(ROLES[state.role].home);
+    return;
+  }
+  state.route = p;
+  closeModal();
+  render();
+}
+
+function render() {
+  renderTopbar();
+  renderSidebar();
+  var page = document.getElementById('page');
+  var html = '';
+  switch (state.route) {
+    case '/workbench': html = renderWorkbench(); break;
+    case '/tickets': html = renderTickets(); break;
+    case '/qa': html = renderQA(); break;
+    case '/dashboard': html = renderDashboard(); break;
+    case '/admin/templates': html = renderTemplates(); break;
+    case '/admin/scripts': html = renderScripts(); break;
+    default: html = '<div class="empty-box">页面不存在</div>';
+  }
+  page.innerHTML = html;
+  if (state.route === '/workbench' && state.drawerOpen && state.ticketDraft) {
+    refreshDraftUI();
+  }
+}
+
+function renderTopbar() {
+  document.getElementById('role-select').value = state.role;
+  document.getElementById('top-user').textContent = ROLES[state.role].short;
+}
+
+function renderSidebar() {
+  var items = allowedNavs().map(function (n) {
+    var active = n.path === state.route ? ' active' : '';
+    return '<a class="nav-item' + active + '" href="#' + n.path + '" onclick="navigate(\'' + n.path + '\'); return false;">' +
+      '<span class="nav-icon">' + n.icon + '</span><span>' + esc(n.label) + '</span></a>';
+  }).join('');
+  var roleNote = {
+    agent: '当前演示角色：一线客服。可导入会话、生成话术和工单草稿。',
+    supervisor: '当前演示角色：售后主管。可查看全部工单与指标看板。',
+    qa: '当前演示角色：质检部门。可进入抽检页进行人工评分。',
+    admin: '当前演示角色：配置管理员。可维护话术库与工单模板。'
+  }[state.role];
+  document.getElementById('sidebar').innerHTML =
+    '<div class="side-caption">工作区</div>' + items +
+    '<div class="side-divider"></div>' +
+    '<div class="side-caption">演示提示</div>' +
+    '<div class="side-note">' + roleNote + '<br><br>灰阶线框只表达结构、交互与状态，不代表最终视觉。可点右上角“重置演示”回到初始状态。</div>';
+}
+
+/* ============================================================
+   页面：客服工作台
+============================================================ */
+function renderWorkbench() {
+  var msgHtml = '';
+  if (!state.sessionImported) {
+    msgHtml = '<div class="import-cards">' +
+      '<div class="import-card" onclick="openImportModal(\'paste\')"><div class="ic-title">① 粘贴对话</div><div class="small muted">按“客户：…… / 客服：……”逐行粘贴，适合快速演示</div></div>' +
+      '<div class="import-card" onclick="openImportModal(\'json\')"><div class="ic-title">② 上传 JSON</div><div class="small muted">上传会话结构化文件，可下载格式模板</div></div>' +
+      '<div class="import-card" onclick="loadSampleSession()"><div class="ic-title">③ 加载示例会话</div><div class="small muted">学伴 S6 碎屏换屏咨询（内置 4 条消息）</div></div>' +
+      '</div>';
+  } else {
+    msgHtml = state.messages.map(function (m) {
+      var isCustomer = m.sender === 'customer';
+      return '<div class="bubble-row ' + (isCustomer ? 'customer' : 'agent') + '">' +
+        '<div class="bubble">' +
+        '<div class="bubble-meta"><span>' + (isCustomer ? '客户' : '客服') + '</span><span>' + esc(m.ts || '') + '</span></div>' +
+        '<div>' + esc(m.text) + '</div>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  var metaHtml = '';
+  if (state.sessionImported) {
+    metaHtml = '<div class="chat-meta">' +
+      '<span>session_id：S-20261223-001</span>' +
+      '<span>平台：抖音</span>' +
+      '<span>店铺：学伴旗舰店</span>' +
+      '<span>客服：小林</span>' +
+      '<span>消息数：' + state.messages.length + '</span>' +
+      '</div>';
+  }
+
+  var chatPanel = '<section class="panel chat-panel">' +
+    '<div class="panel-head"><span>左侧 · 会话导入与对话区</span>' +
+    '<span class="row">' +
+    (state.sessionImported ? '<button class="btn small" onclick="openImportModal(\'paste\')">重新导入</button><button class="btn small" onclick="clearSession()">清空</button>' : '') +
+    '</span></div>' +
+    metaHtml +
+    '<div class="chat-list" id="chat-list">' + msgHtml + '</div>' +
+    '<div class="chat-foot"><span>' + (state.sessionImported ? '已导入会话。AI 仅基于本会话与当前租户知识库生成内容。' : '未导入会话') + '</span><span>模拟数据 · 不连接真实平台</span></div>' +
+    '</section>';
+
+  var aiContent = '';
+  if (!state.sessionImported) {
+    aiContent = '<div class="ai-placeholder">导入会话后，点击“生成话术与内部依据”。<br><span class="small">AI 区域会展示：话术、内部依据、引用原文、转人工提示。</span></div>';
+  } else if (state.genState === 'idle') {
+    aiContent = '<div class="ai-placeholder">已导入 ' + state.messages.length + ' 条消息。<br>点击下方按钮开始检索知识库并生成话术。</div>';
+  } else if (state.genState === 'loading') {
+    aiContent = '<div class="panel-body" style="border:1px dashed #bdbdbd;background:#fbfbfb;">' +
+      '<div class="small muted" style="margin-bottom:10px;">正在检索知识库并生成话术…（加载态，禁止重复点击）</div>' +
+      '<div class="skeleton" style="width:92%"></div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:88%"></div>' +
+      '<div class="skeleton" style="width:55%;margin-top:16px;"></div><div class="skeleton" style="width:70%"></div>' +
+      '</div>';
+  } else if (state.genState === 'error') {
+    aiContent = '<div class="alert error"><div class="alert-title">生成失败：模型接口超时（模拟）</div>' +
+      '<div>已导入的会话仍然保留，可以点击重试。错误码：LLM_TIMEOUT。</div>' +
+      '<div class="mt8"><button class="btn" onclick="generateScript()">重试</button></div></div>';
+  } else if (state.genState === 'refused') {
+    aiContent = '<div class="alert warn">' +
+      '<div class="row" style="justify-content:space-between;"><span class="tag warn">拒答</span><span class="small">未找到足够依据</span></div>' +
+      '<div class="alert-title mt8">知识库暂未收录该问题</div>' +
+      '<div>' + REFUSED_TEXT + '</div>' +
+      '<div class="row mt8"><button class="btn small" onclick="copyScript()">复制拒答话术</button><button class="btn small" onclick="markTransfer()">转人工</button></div>' +
+      '</div>' +
+      '<div class="small muted mt8">拒答时引用区隐藏；客服仍可手动生成工单草稿，由人工补全字段。</div>';
+  } else if (state.genState === 'success') {
+    var fb = state.feedback;
+    aiContent = '<div class="row" style="justify-content:space-between;margin-bottom:6px;">' +
+      '<span class="row"><span class="tag dark">话术</span><span class="tag ai">语气：亲切专业 · 店铺客服</span></span>' +
+      '<span class="small muted">生成耗时：1.4s（示例）</span>' +
+      '</div>' +
+      '<div class="script-card" id="script-card">' + esc(SCRIPT_TEXT) + '</div>' +
+      '<div class="script-actions">' +
+      '<button class="btn primary" id="copy-btn" onclick="copyScript()">' + (state.copied ? '已复制' : '复制话术') + '</button>' +
+      '<button class="btn" onclick="setFeedback(\'up\')">' + (fb === 'up' ? '✓ 有帮助' : '有帮助') + '</button>' +
+      '<button class="btn" onclick="setFeedback(\'down\')">' + (fb === 'down' ? '已反馈有问题' : '有问题') + '</button>' +
+      '</div>' +
+      (fb === 'down' ? '<div class="small muted mt8">已记录：答偏了 / 答漏了 / 拒答错了（原型占位，不展开原因弹窗）</div>' : '') +
+      '<div class="divider"></div>' +
+      '<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span class="row"><span class="tag">内部依据</span><span class="small muted">客服可见 · 不直接发给客户</span></span><span class="tag warn">建议转人工确认</span></div>' +
+      '<div class="basis">' +
+      '<div class="basis-title">命中知识：2 条 · 最高相似度 0.86</div>' +
+      '<div>适用条件：学伴 S6 / 屏幕碎裂 / 人为损坏 / 保外维修。涉及费用，需向客户说明“最终以售后检测结论为准”。</div>' +
+      '<div class="ref-item"><div class="ref-head"><span>KB-002-04 · 屏幕碎裂定责</span><span>《学伴学习机售后服务政策 v3.2》§2.3</span></div>' +
+      '<div class="ref-text">“屏幕碎裂、进液等人为损坏情形，不属于免费保修范围，按保外维修政策处理。”</div></div>' +
+      '<div class="ref-item"><div class="ref-head"><span>KB-004-01 · S6 维修价格</span><span>《学习机维修价格表（2026 Q4）》§4.1</span></div>' +
+      '<div class="ref-text">“学伴 S6 屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。”</div></div>' +
+      '<div class="mt8"><button class="btn link" onclick="this.parentNode.querySelectorAll(\'.ref-text\').forEach(function(el){el.style.display = el.style.display === \'none\' ? \'block\' : \'none\';}); this.textContent = this.textContent === \'收起引用原文\' ? \'展开引用原文\' : \'收起引用原文\';">收起引用原文</button></div>' +
+      '</div>' +
+      '<div class="alert warn mt12"><div class="alert-title">转人工提示</div><div>涉及保外费用与人为损坏定责，建议转售后专员确认后再向客户承诺。</div>' +
+      '<div class="row mt8"><button class="btn small" onclick="markTransfer()">转人工</button><span class="small muted" id="transfer-state"></span></div></div>';
+  }
+
+  var generateDisabled = !state.sessionImported || state.genState === 'loading';
+  var draftDisabled = !state.sessionImported || state.genState === 'loading' || state.genState === 'idle';
+
+  var aiPanel = '<section class="panel ai-panel">' +
+    '<div class="panel-head"><span>中间 · AI 辅助区</span>' +
+    '<span class="row">' +
+    '<span class="small muted">演示状态</span>' +
+    '<select class="select" style="width:118px;padding:3px 6px;font-size:11px;" onchange="setDemoMode(this.value)" ' + (state.genState === 'loading' ? 'disabled' : '') + '>' +
+    '<option value="normal"' + (state.demoMode === 'normal' ? ' selected' : '') + '>正常生成</option>' +
+    '<option value="refused"' + (state.demoMode === 'refused' ? ' selected' : '') + '>拒答示例</option>' +
+    '<option value="error"' + (state.demoMode === 'error' ? ' selected' : '') + '>接口异常</option>' +
+    '</select></span></div>' +
+    '<div class="panel-body" id="ai-body">' + aiContent + '</div>' +
+    '<div class="panel-body" style="border-top:1px solid #dedede;padding-top:10px;">' +
+    '<div class="row wrap">' +
+    '<button class="btn primary" id="gen-btn" onclick="generateScript()" ' + (generateDisabled ? 'disabled' : '') + '>' + (state.genState === 'loading' ? '生成中…' : '生成话术') + '</button>' +
+    '<button class="btn" id="draft-btn" onclick="generateTicketDraft()" ' + (draftDisabled ? 'disabled' : '') + '>生成工单草稿</button>' +
+    '<span class="small muted">' + (!state.sessionImported ? '请先导入会话' : (state.genState === 'idle' ? '先生成话术后可生成工单' : '工单草稿从右侧抽屉打开')) + '</span>' +
+    '</div>' +
+    (state.lastTicket ? '<div class="alert ok mt8"><div class="row" style="justify-content:space-between;"><span>工单已提交：<b>' + esc(state.lastTicket) + '</b></span><button class="btn small" onclick="navigate(\'/tickets\')">查看工单</button></div></div>' : '') +
+    '</div>' +
+    '</section>';
+
+  var drawerHtml = '';
+  if (state.drawerOpen && state.ticketDraft) {
+    drawerHtml = renderTicketDrawer();
+  }
+
+  return '<div class="page-head">' +
+    '<div><h1>客服工作台</h1><div class="page-sub">核心主路径：导入会话 → 看话术与内部依据 → 复制话术 → 生成工单草稿 → 补全并提交。</div></div>' +
+    '<div class="head-actions"><span class="tag">模拟品牌：学伴</span><span class="tag">角色：一线客服</span></div>' +
+    '</div>' +
+    '<div class="wb-toolbar">' +
+    '<span class="small muted">快捷演示：</span>' +
+    '<button class="btn small" onclick="runQuickDemo()">一键加载示例并生成</button>' +
+    '<button class="btn small ghost" onclick="openImportModal(\'json\')">查看 JSON 导入格式</button>' +
+    '<span class="small muted">也可以按左侧空态的三个入口逐步操作。</span>' +
+    '</div>' +
+    '<div class="wb-grid">' + chatPanel + aiPanel + '</div>' + drawerHtml;
+}
+
+function renderTicketDrawer() {
+  var d = state.ticketDraft;
+  var rows = d.fields.map(function (f, i) {
+    var control = '';
+    if (f.type === 'select') {
+      control = '<select class="select" onchange="updateDraftField(' + i + ', this.value)">' +
+        f.options.map(function (o) { return '<option' + (o === f.value ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+        '</select>';
+    } else if (f.type === 'textarea') {
+      control = '<textarea class="textarea" rows="3" oninput="updateDraftField(' + i + ', this.value)">' + esc(f.value) + '</textarea>';
+    } else {
+      control = '<input class="input" type="text" value="' + esc(f.value) + '" placeholder="待补充" oninput="updateDraftField(' + i + ', this.value)">';
+    }
+    var badgeText = f.modified ? '人工修改' : (f.ai ? 'AI 预填' : '需人工填写');
+    var badgeCls = (f.modified || !f.ai) ? 'manual' : '';
+    var conf = f.ai && f.conf != null ? '<span>置信度 ' + Math.round(f.conf * 100) + '%</span>' : '';
+    var evidence = f.evidence ? '<span>依据：' + esc(f.evidence) + '</span>' : '<span>会话中未提及</span>';
+    var missing = f.required && !String(f.value).trim();
+    return '<div class="field-row' + (missing ? ' missing' : '') + '" data-idx="' + i + '">' +
+      '<div class="field-label-line"><span class="fl">' + esc(f.label) + (f.required ? '<span class="req">*</span>' : ' <span class="small muted">选填</span>') + '</span>' +
+      '<span class="ai-badge ' + badgeCls + '">' + badgeText + '</span></div>' +
+      control +
+      '<div class="field-evidence">' + conf + evidence + '</div>' +
+      (missing ? '<div class="missing-tip">必填项缺失，请补充</div>' : '') +
+      '</div>';
+  }).join('');
+  var missing = d.fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  return '<aside class="drawer" id="ticket-drawer">' +
+    '<div class="drawer-head"><div><h3>工单草稿 · 右侧抽屉</h3><div class="small muted">来源会话：S-20261223-001</div></div><button class="btn small" onclick="closeDrawer()">收起 ✕</button></div>' +
+    '<div class="drawer-body">' +
+    '<div class="field"><label>工单模板</label><select class="select" onchange="showToast(\'原型仅演示“售后维修工单”模板的字段抽取\')">' +
+    state.templates.map(function (t) { return '<option' + (t.id === 'tpl-repair' ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="alert mt8"><div class="small">AI 会从会话中抽取可提取字段，缺失或需核实的字段标为“待补充”，不会自动猜测。</div></div>' +
+    '<div class="divider"></div>' +
+    rows +
+    '<div class="field"><label>内部备注 <span class="small muted">（选填）</span></label><textarea class="textarea" rows="2" placeholder="仅内部可见，例如：客户情绪平稳，已告知检测时效。"></textarea></div>' +
+    '</div>' +
+    '<div class="drawer-foot">' +
+    '<div class="small" id="draft-hint" style="margin-bottom:8px;color:#6b4e00;">' + (missing.length ? '还缺 ' + missing.length + ' 个必填项：' + missing.map(function (f) { return f.label; }).join('、') : '必填项已补全，可以提交') + '</div>' +
+    '<div class="row"><button class="btn" onclick="showToast(\'草稿已保存（原型占位）\')">保存草稿</button>' +
+    '<button class="btn primary grow" id="draft-submit" onclick="submitTicket()" ' + (missing.length ? 'disabled' : '') + '>提交工单</button></div>' +
+    '</div></aside>';
+}
+
+function refreshDraftUI() {
+  if (!state.ticketDraft) return;
+  var fields = state.ticketDraft.fields;
+  fields.forEach(function (f, i) {
+    var row = document.querySelector('.field-row[data-idx="' + i + '"]');
+    if (!row) return;
+    var missing = f.required && !String(f.value).trim();
+    row.classList.toggle('missing', missing);
+    var badge = row.querySelector('.ai-badge');
+    if (badge) {
+      badge.textContent = f.modified ? '人工修改' : (f.ai ? 'AI 预填' : '需人工填写');
+      badge.className = 'ai-badge ' + ((f.modified || !f.ai) ? 'manual' : '');
+    }
+    var tip = row.querySelector('.missing-tip');
+    if (missing && !tip) {
+      var div = document.createElement('div');
+      div.className = 'missing-tip';
+      div.textContent = '必填项缺失，请补充';
+      row.appendChild(div);
+    } else if (!missing && tip) {
+      tip.remove();
+    }
+  });
+  var missingFields = fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  var btn = document.getElementById('draft-submit');
+  if (btn) btn.disabled = missingFields.length > 0;
+  var hint = document.getElementById('draft-hint');
+  if (hint) hint.textContent = missingFields.length
+    ? '还缺 ' + missingFields.length + ' 个必填项：' + missingFields.map(function (f) { return f.label; }).join('、')
+    : '必填项已补全，可以提交';
+}
+
+function updateDraftField(idx, value) {
+  if (!state.ticketDraft) return;
+  var f = state.ticketDraft.fields[idx];
+  if (!f) return;
+  f.value = value;
+  if (f.ai) { f.ai = false; f.modified = true; }
+  refreshDraftUI();
+}
+
+/* ============================================================
+   工作台交互
+============================================================ */
+function openImportModal(tab) {
+  state.importTab = tab || 'paste';
+  state.importError = '';
+  state.modal = { type: 'import' };
+  renderModal();
+}
+function closeModal() {
+  state.modal = null;
+  renderModal();
+}
+function renderModal() {
+  var root = document.getElementById('modal-root');
+  if (!state.modal) { root.innerHTML = ''; return; }
+  if (state.modal.type === 'import') {
+    var tab = state.importTab;
+    var body = '';
+    if (tab === 'paste') {
+      body = '<div class="field"><label>粘贴对话内容 <span class="req">*</span></label>' +
+        '<textarea class="textarea" id="paste-text" rows="9" placeholder="客户：我的 S6 屏幕碎了，换屏多少钱？&#10;客服：您好，请问设备还在保修期内吗？&#10;客户：买了半年，屏幕是孩子摔的。"></textarea>' +
+        '<div class="small muted mt8">格式要求：每行以“客户：”或“客服：”开头。至少包含一条客户消息。</div></div>' +
+        '<div class="row"><button class="btn small" onclick="fillPasteExample()">填入示例对话</button><span class="small muted">或直接点击“解析导入”使用当前内容</span></div>';
+    } else {
+      body = '<div class="alert"><div class="alert-title">JSON 格式示例</div><div class="small" style="margin-top:4px;">包含 session_id、tenant_id、platform、shop_id、agent_id、messages（sender 仅允许 customer / agent）。</div>' +
+        '<pre class="small" style="white-space:pre-wrap;background:#fff;border:1px solid #d0d0d0;padding:8px;margin:8px 0 0;max-height:150px;overflow:auto;">{\n  "session_id": "S-20261223-001",\n  "tenant_id": "T001",\n  "platform": "douyin",\n  "shop_id": "SHOP-01",\n  "messages": [\n    {"sender": "customer", "text": "我的 S6 屏幕碎了，换屏多少钱？", "ts": "10:00:05"},\n    {"sender": "agent", "text": "您好，请问设备还在保修期内吗？", "ts": "10:00:20"}\n  ]\n}</pre></div>' +
+        '<div class="field mt12"><label>上传 JSON 文件（≤ 1MB）</label><input class="input" type="file" id="json-file" accept=".json,application/json" onchange="handleJsonFile(this)"></div>' +
+        '<div class="small muted">如果不想准备文件，可以点击“加载示例并关闭”。</div>';
+    }
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal"><div class="modal-head"><h3>导入会话</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="tab-row"><button class="tab-btn' + (tab === 'paste' ? ' active' : '') + '" onclick="switchImportTab(\'paste\')">粘贴文本</button>' +
+      '<button class="tab-btn' + (tab === 'json' ? ' active' : '') + '" onclick="switchImportTab(\'json\')">上传 JSON</button></div>' +
+      '<div id="import-modal-body">' + body + '</div>' +
+      '<div id="import-error" class="alert error mt8" style="display:none;"></div>' +
+      '</div><div class="modal-foot">' +
+      '<button class="btn" onclick="closeModal()">取消</button>' +
+      (tab === 'paste' ? '<button class="btn" onclick="loadSampleAndClose()">加载示例</button><button class="btn primary" onclick="parsePaste()">解析导入</button>' : '<button class="btn primary" onclick="loadSampleAndClose()">加载示例并关闭</button>') +
+      '</div></div></div>';
+  } else if (state.modal.type === 'ticket') {
+    var t = state.tickets.find(function (x) { return x.id === state.modal.id; });
+    if (!t) { closeModal(); return; }
+    var fieldHtml = Object.keys(t.fields).map(function (k) {
+      return '<div class="field-row"><div class="field-label-line"><span class="fl">' + esc(k) + '</span><span class="ai-badge">' + (t.modified ? '人工修改' : 'AI 草稿') + '</span></div>' +
+        '<div class="small" style="padding:2px 0;">' + esc(t.fields[k]) + '</div></div>';
+    }).join('');
+    var statusOptions = ['待处理', '处理中', '已完成'].map(function (s) {
+      return '<option' + (t.status === s ? ' selected' : '') + '>' + s + '</option>';
+    }).join('');
+    var canChange = state.role === 'supervisor';
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal wide"><div class="modal-head"><div><h3>工单详情 · ' + esc(t.id) + '</h3><div class="small muted">' + esc(t.template) + ' · ' + esc(t.shop) + ' · 提交人 ' + esc(t.agent) + ' · ' + esc(t.time) + '</div></div><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="row wrap" style="margin-bottom:10px;"><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '处理中' ? '' : 'warn')) + '">' + esc(t.status) + '</span>' +
+      '<span class="tag">' + (t.modified ? '客服修改过 AI 草稿' : '直接采纳 AI 草稿') + '</span><span class="tag">来源会话：S-20261223-001</span></div>' +
+      '<div class="scroll-x">' + fieldHtml + '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="kv"><div class="k">会话摘要</div><div class="v">客户反馈学伴 S6 屏幕碎裂，询问换屏价格；客服确认购买约半年、人为摔坏，告知保外维修政策并登记工单。</div>' +
+      '<div class="k">状态流转</div><div class="v">' + (canChange ? '<select class="select" style="width:150px;" onchange="changeTicketStatus(\'' + t.id + '\', this.value)">' + statusOptions + '</select> <span class="small muted">（仅主管可改）</span>' : esc(t.status) + ' <span class="small muted">（当前角色只读）</span>') + '</div>' +
+      '<div class="k">操作记录</div><div class="v small muted">12-24 09:40 客服小林提交工单；12-24 09:41 进入待处理。</div></div>' +
+      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">关闭</button></div></div></div>';
+  } else if (state.modal.type === 'scriptNew') {
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal"><div class="modal-head"><h3>新增话术 / 知识条目</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label>标题 <span class="req">*</span></label><input class="input" id="new-script-title" placeholder="例如：S6 碎屏维修说明"></div>' +
+      '<div class="field"><label>分类</label><select class="select" id="new-script-cat"><option>售后政策</option><option>故障排查</option><option>维修价格</option><option>FAQ</option><option>客服规范</option></select></div>' +
+      '<div class="field"><label>正文 <span class="req">*</span></label><textarea class="textarea" id="new-script-body" rows="6" placeholder="写清适用条件、处理步骤、费用说明；涉及金额时写明“以售后检测结论为准”。"></textarea></div>' +
+      '<div class="alert"><div class="small">保存后生成 v1.0 草稿，默认“已下架”，需要在列表中手动上架后才会参与检索。平台会统一做引用校验与拒答阈值兜底。</div></div>' +
+      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="saveNewScript()">保存草稿</button></div></div></div>';
+  }
+}
+function switchImportTab(tab) {
+  state.importTab = tab;
+  state.importError = '';
+  renderModal();
+}
+function fillPasteExample() {
+  var ta = document.getElementById('paste-text');
+  if (ta) {
+    ta.value = SAMPLE_MESSAGES.map(function (m) { return (m.sender === 'customer' ? '客户' : '客服') + '：' + m.text; }).join('\n');
+  }
+}
+function loadSampleAndClose() {
+  state.sessionImported = true;
+  state.messages = SAMPLE_MESSAGES.map(function (m) { return Object.assign({}, m); });
+  state.genState = 'idle';
+  state.feedback = null;
+  state.copied = false;
+  state.lastTicket = null;
+  closeModal();
+  render();
+  showToast('已加载示例会话：S-20261223-001');
+}
+function loadSampleSession() {
+  loadSampleAndClose();
+}
+function parsePaste() {
+  var ta = document.getElementById('paste-text');
+  var errEl = document.getElementById('import-error');
+  var raw = ta ? ta.value : '';
+  var lines = raw.split(/\r?\n/);
+  var msgs = [];
+  var badLines = [];
+  lines.forEach(function (line, idx) {
+    if (!line.trim()) return;
+    var m = line.match(/^\s*(客户|客服)\s*[:：]\s*(.*)$/);
+    if (!m || !m[2].trim()) {
+      badLines.push(idx + 1);
+      return;
+    }
+    msgs.push({ sender: m[1] === '客户' ? 'customer' : 'agent', text: m[2].trim(), ts: '' });
+  });
+  if (badLines.length) {
+    errEl.style.display = 'block';
+    errEl.innerHTML = '<div class="alert-title">格式错误</div><div>第 ' + badLines.join('、') + ' 行无法识别。请按“客户：内容”或“客服：内容”逐行填写。</div>';
+    return;
+  }
+  if (!msgs.length) {
+    errEl.style.display = 'block';
+    errEl.innerHTML = '<div class="alert-title">内容为空</div><div>请粘贴对话内容，至少包含 1 条客户消息。</div>';
+    return;
+  }
+  if (!msgs.some(function (m) { return m.sender === 'customer'; })) {
+    errEl.style.display = 'block';
+    errEl.innerHTML = '<div class="alert-title">缺少客户消息</div><div>至少需要 1 条“客户：”开头的消息，才能生成话术和工单草稿。</div>';
+    return;
+  }
+  state.sessionImported = true;
+  state.messages = msgs;
+  state.genState = 'idle';
+  state.feedback = null;
+  state.copied = false;
+  state.lastTicket = null;
+  closeModal();
+  render();
+  showToast('已导入 ' + msgs.length + ' 条消息');
+}
+function handleJsonFile(input) {
+  var errEl = document.getElementById('import-error');
+  var file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 1024 * 1024) {
+    errEl.style.display = 'block';
+    errEl.innerHTML = '<div class="alert-title">文件过大</div><div>JSON 文件不能超过 1MB，请精简后重试。</div>';
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.messages) || !data.messages.length) throw new Error('缺少 messages 数组');
+      if (data.messages.some(function (m) { return !m || ['customer', 'agent'].indexOf(m.sender) === -1 || !String(m.text || '').trim(); })) {
+        throw new Error('messages 中 sender 仅允许 customer / agent，且 text 不能为空');
+      }
+      if (!data.messages.some(function (m) { return m.sender === 'customer'; })) throw new Error('至少需要一条 customer 消息');
+      state.sessionImported = true;
+      state.messages = data.messages.map(function (m) { return { sender: m.sender, text: m.text, ts: m.ts || '' }; });
+      state.genState = 'idle';
+      state.feedback = null;
+      state.copied = false;
+      state.lastTicket = null;
+      closeModal();
+      render();
+      showToast('已导入 JSON：' + (data.session_id || '未命名会话'));
+    } catch (e) {
+      errEl.style.display = 'block';
+      errEl.innerHTML = '<div class="alert-title">JSON 解析失败</div><div>' + esc(e.message) + '</div>';
+    }
+  };
+  reader.onerror = function () {
+    errEl.style.display = 'block';
+    errEl.innerHTML = '<div class="alert-title">文件读取失败</div><div>请重新选择文件。</div>';
+  };
+  reader.readAsText(file);
+}
+function clearSession() {
+  if (!confirm('确定清空当前会话和生成结果吗？')) return;
+  state.sessionImported = false;
+  state.messages = [];
+  state.genState = 'idle';
+  state.feedback = null;
+  state.copied = false;
+  state.drawerOpen = false;
+  state.ticketDraft = null;
+  state.lastTicket = null;
+  render();
+  showToast('已清空会话');
+}
+function setDemoMode(val) {
+  state.demoMode = val;
+}
+function runQuickDemo() {
+  if (state.genState === 'loading') return;
+  state.sessionImported = true;
+  state.messages = SAMPLE_MESSAGES.map(function (m) { return Object.assign({}, m); });
+  state.genState = 'idle';
+  state.feedback = null;
+  state.copied = false;
+  state.lastTicket = null;
+  state.demoMode = 'normal';
+  render();
+  generateScript();
+}
+function generateScript() {
+  if (!state.sessionImported) { showToast('请先导入会话'); return; }
+  if (state.genState === 'loading') return;
+  state.genState = 'loading';
+  state.feedback = null;
+  state.copied = false;
+  state.lastTicket = null;
+  state.drawerOpen = false;
+  render();
+  setTimeout(function () {
+    if (state.demoMode === 'error') state.genState = 'error';
+    else if (state.demoMode === 'refused') state.genState = 'refused';
+    else state.genState = 'success';
+    render();
+  }, 750);
+}
+function copyScript() {
+  var text = (state.genState === 'refused' ? REFUSED_TEXT : SCRIPT_TEXT);
+  var done = function () {
+    state.copied = true;
+    var btn = document.getElementById('copy-btn');
+    if (btn) btn.textContent = '已复制';
+    showToast('话术已复制到剪贴板');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+  } else {
+    fallbackCopy(text);
+    done();
+  }
+}
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+}
+function setFeedback(type) {
+  state.feedback = type;
+  render();
+  showToast(type === 'up' ? '已记录：有帮助' : '已记录：有问题，会用于改进知识库');
+}
+function markTransfer() {
+  var el = document.getElementById('transfer-state');
+  if (el) el.textContent = '已标记转人工（待售后专员接管）';
+  showToast('已标记转人工');
+}
+function generateTicketDraft() {
+  if (!state.sessionImported) { showToast('请先导入会话'); return; }
+  if (state.genState === 'loading' || state.genState === 'idle') return;
+  var fields = [
+    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…' },
+    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了' },
+    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', ai: false, modified: false, conf: null, evidence: '' },
+    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）' },
+    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', ai: false, modified: false, conf: null, evidence: '' },
+    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1' }
+  ];
+  state.ticketDraft = { templateId: 'tpl-repair', fields: fields };
+  state.drawerOpen = true;
+  state.lastTicket = null;
+  render();
+}
+function closeDrawer() {
+  state.drawerOpen = false;
+  render();
+}
+function submitTicket() {
+  if (!state.ticketDraft) return;
+  var missing = state.ticketDraft.fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  if (missing.length) {
+    showToast('还有必填项未补充：' + missing.map(function (f) { return f.label; }).join('、'));
+    return;
+  }
+  var seq = String(state.tickets.filter(function (t) { return t.id.indexOf('TK-20261224-') === 0; }).length + 1).padStart(3, '0');
+  var id = 'TK-20261224-' + seq;
+  var fields = {};
+  state.ticketDraft.fields.forEach(function (f) { fields[f.label] = f.value; });
+  var modified = state.ticketDraft.fields.some(function (f) { return f.modified || !f.ai; });
+  var ticket = {
+    id: id,
+    template: '售后维修工单',
+    shop: '学伴旗舰店',
+    agent: '小林',
+    time: '12-24 ' + nowTime(),
+    status: '待处理',
+    summary: (fields['机型'] || '') + ' · ' + (fields['故障类型'] || ''),
+    modified: modified,
+    fields: fields
+  };
+  state.tickets.unshift(ticket);
+  state.lastTicket = id;
+  state.drawerOpen = false;
+  state.ticketDraft = null;
+  render();
+  showToast('工单已提交：' + id);
+}
+
+/* ============================================================
+   页面：工单管理
+============================================================ */
+function renderTickets() {
+  var list = state.tickets.filter(function (t) {
+    if (state.role === 'agent') return t.agent === '小林';
+    return true;
+  });
+  var rows = list.map(function (t) {
+    return '<tr class="clickable" onclick="openTicket(\'' + t.id + '\')">' +
+      '<td><b>' + esc(t.id) + '</b></td>' +
+      '<td>' + esc(t.template) + '</td>' +
+      '<td>' + esc(t.shop) + '</td>' +
+      '<td>' + esc(t.summary) + '</td>' +
+      '<td><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '处理中' ? '' : 'warn')) + '">' + esc(t.status) + '</span></td>' +
+      '<td>' + esc(t.agent) + '</td>' +
+      '<td>' + esc(t.time) + '</td>' +
+      '<td>' + (t.modified ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="page-head"><div><h1>工单管理</h1><div class="page-sub">' +
+    (state.role === 'agent' ? '当前角色：一线客服，仅展示本人提交的工单。' : (state.role === 'qa' ? '当前角色：质检部门，只读查看工单。' : '当前角色：售后主管，可查看授权店铺全部工单并修改状态。')) +
+    '</div></div><div class="head-actions"><span class="tag">共 ' + list.length + ' 条</span></div></div>' +
+    '<div class="panel"><div class="panel-head"><span>工单列表</span><span class="small muted">点击任意行查看工单详情</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>工单号</th><th>模板</th><th>店铺</th><th>客户/问题摘要</th><th>状态</th><th>提交人</th><th>提交时间</th><th>AI 草稿</th></tr></thead>' +
+    '<tbody>' + (rows || '<tr><td colspan="8"><div class="empty-box">暂无工单</div></td></tr>') + '</tbody></table></div></div>' +
+    '<div class="alert mt12"><div class="small">口径提示：工单“一次填对”指首次提交后未被主管退回、且关键字段未被修改。当前页面只展示原型数据。</div></div>';
+}
+function openTicket(id) {
+  state.modal = { type: 'ticket', id: id };
+  renderModal();
+}
+function changeTicketStatus(id, status) {
+  var t = state.tickets.find(function (x) { return x.id === id; });
+  if (!t) return;
+  t.status = status;
+  render();
+  state.modal = { type: 'ticket', id: id };
+  renderModal();
+  showToast('工单状态已改为：' + status);
+}
+
+/* ============================================================
+   页面：质检抽检
+============================================================ */
+function renderQA() {
+  var items = state.qaList.map(function (q) {
+    return '<div class="qa-item' + (q.id === state.selectedQa ? ' active' : '') + '" onclick="selectQa(\'' + q.id + '\')">' +
+      '<div class="qa-id">' + esc(q.id) + '</div>' +
+      '<div class="qa-meta">' + esc(q.shop) + ' · ' + esc(q.agent) + ' · ' + esc(q.time) + '</div>' +
+      '<div class="row wrap" style="margin-top:6px;"><span class="tag ' + (q.status === 'done' ? 'ok' : 'warn') + '">' + (q.status === 'done' ? '已评分' : '待抽检') + '</span>' +
+      (q.transferred ? '<span class="tag">转人工</span>' : '') +
+      '</div></div>';
+  }).join('');
+  var cur = state.qaList.find(function (q) { return q.id === state.selectedQa; }) || state.qaList[0];
+  var isDone = cur.status === 'done';
+  var d = isDone && cur.scores ? cur.scores : state.qaDraft;
+  var transferVal = d.transfer || '';
+  function scoreRow(label, key) {
+    var opts = [1, 2, 3, 4, 5].map(function (n) {
+      return '<label class="score-opt"><input type="radio" name="score-' + key + '" value="' + n + '"' +
+        ((Number(d[key]) === n) ? ' checked' : '') + ' ' + (isDone ? 'disabled' : '') +
+        ' onchange="setQaScore(\'' + key + '\', ' + n + ')"><span>' + n + '</span></label>';
+    }).join('');
+    return '<div class="score-row"><span class="score-label">' + label + '</span><div class="score-opts">' + opts + '</div></div>';
+  }
+  var transcript = SAMPLE_MESSAGES.map(function (m) {
+    return '<div style="margin-bottom:8px;"><div class="small muted">' + (m.sender === 'customer' ? '客户' : '客服') + ' ' + esc(m.ts) + '</div><div>' + esc(m.text) + '</div></div>';
+  }).join('');
+  return '<div class="page-head"><div><h1>质检抽检</h1><div class="page-sub">按会话抽检：话术引用是否充分、工单字段是否准确、转人工是否合理。MVP 先做人工评分。</div></div>' +
+    '<div class="head-actions"><span class="tag">待抽检 ' + state.qaList.filter(function (q) { return q.status === 'pending'; }).length + ' 条</span></div></div>' +
+    '<div class="qa-grid">' +
+    '<section class="panel"><div class="panel-head"><span>抽检列表</span><span class="small muted">点击切换</span></div><div class="qa-list">' + items + '</div></section>' +
+    '<section class="panel"><div class="panel-head"><span>抽检详情 · ' + esc(cur.id) + '</span><span class="tag ' + (isDone ? 'ok' : 'warn') + '">' + (isDone ? '已评分' : '待评分') + '</span></div>' +
+    '<div class="panel-body">' +
+    '<div class="qa-detail-grid">' +
+    '<div><div class="panel-head" style="margin:-12px -12px 10px;border-radius:0;">会话原文</div>' + transcript +
+    '<div class="small muted">来源：' + esc(cur.shop) + ' · 客服 ' + esc(cur.agent) + ' · 工单 ' + esc(cur.ticket) + '</div></div>' +
+    '<div><div class="panel-head" style="margin:-12px -12px 10px;border-radius:0;">话术与引用（摘要）</div>' +
+    '<div class="basis"><div class="basis-title">客服回复</div><div>' + esc(SCRIPT_TEXT) + '</div></div>' +
+    '<div class="basis mt8"><div class="basis-title">引用依据</div><div>KB-002-04 屏幕碎裂定责；KB-004-01 S6 维修价格。共 2 条，数值“399 元”可在原文找到。</div></div>' +
+    '<div class="alert mt8"><div class="small">' + (cur.transferred ? '本会话触发转人工。请评估：是否确有人为损坏定责/费用争议，属于应转人工样本？' : '本会话未触发转人工。请评估：涉及费用与定责，是否应该转人工？') + '</div></div>' +
+    '</div></div>' +
+    '<div class="divider"></div>' +
+    '<div style="max-width:620px;">' +
+    '<div class="row" style="justify-content:space-between;margin-bottom:4px;"><b>人工评分</b><span class="small muted">1 分最低，5 分最高</span></div>' +
+    scoreRow('话术准确性', 'accuracy') +
+    scoreRow('依据充分性', 'basis') +
+    scoreRow('工单准确性', 'ticket') +
+    '<div class="score-row"><span class="score-label">转人工合理性</span><select class="select" id="qa-transfer" style="width:150px;" ' + (isDone ? 'disabled' : '') + ' onchange="setQaTransfer(this.value)">' +
+    '<option value=""' + (transferVal ? '' : ' selected') + '>请选择</option>' +
+    '<option value="合理"' + (transferVal === '合理' ? ' selected' : '') + '>合理</option>' +
+    '<option value="不合理"' + (transferVal === '不合理' ? ' selected' : '') + '>不合理</option>' +
+    '<option value="不适用"' + (transferVal === '不适用' ? ' selected' : '') + '>不适用</option></select></div>' +
+    '<div class="field mt12"><label>备注</label><textarea class="textarea" id="qa-comment" rows="2" ' + (isDone ? 'disabled' : '') + ' oninput="setQaComment(this.value)" placeholder="记录具体问题，例如：未引用维修价格原文 / 工单订单号填错。">' + esc(isDone ? cur.comment : state.qaDraft.comment || '') + '</textarea></div>' +
+    '<div class="row">' + (isDone
+      ? '<span class="tag ok">已完成评分</span><span class="small muted">评分结果已计入质检汇总</span>'
+      : '<button class="btn primary" onclick="submitQa()">提交评分</button><span class="small muted" id="qa-hint">请完成 3 项打分并选择转人工合理性</span>') + '</div>' +
+    '</div></div></section></div>';
+}
+function selectQa(id) {
+  state.selectedQa = id;
+  var q = state.qaList.find(function (x) { return x.id === id; });
+  if (q && q.status === 'done' && q.scores) {
+    state.qaDraft = Object.assign({}, q.scores, { comment: q.comment || '' });
+  } else {
+    state.qaDraft = { accuracy: 0, basis: 0, ticket: 0, transfer: '', comment: '' };
+  }
+  render();
+}
+function setQaScore(key, val) { state.qaDraft[key] = val; }
+function setQaTransfer(val) { state.qaDraft.transfer = val; }
+function setQaComment(val) { state.qaDraft.comment = val; }
+function submitQa() {
+  var d = state.qaDraft;
+  if (!d.accuracy || !d.basis || !d.ticket || !d.transfer) {
+    showToast('评分未完成：3 项打分和转人工合理性都需要填写');
+    return;
+  }
+  var q = state.qaList.find(function (x) { return x.id === state.selectedQa; });
+  if (!q) return;
+  q.scores = { accuracy: d.accuracy, basis: d.basis, ticket: d.ticket, transfer: d.transfer };
+  q.comment = d.comment || '';
+  q.status = 'done';
+  render();
+  showToast('已提交评分：' + q.id);
+}
+
+/* ============================================================
+   页面：指标看板
+============================================================ */
+function renderDashboard() {
+  return '<div class="page-head"><div><h1>指标看板</h1><div class="page-sub">面向售后主管与质检的汇总视图。当前为示例数据，用于展示指标口径与信息层级。</div></div>' +
+    '<div class="head-actions"><span class="tag">示例数据</span><select class="select" style="width:150px;" onchange="showToast(\'原型仅展示示例时间范围\')"><option>最近 7 天</option><option>最近 30 天</option></select></div></div>' +
+    '<div class="metric-grid">' +
+    '<div class="metric-card"><div class="metric-label">话术采纳率</div><div class="metric-value">68%</div><div class="metric-foot"><span class="up">目标 ≥ 60%</span> · 直接采纳 51% / 编辑后 17%</div></div>' +
+    '<div class="metric-card"><div class="metric-label">工单一次填对率</div><div class="metric-value">78%</div><div class="metric-foot"><span class="up">目标 ≥ 75%</span> · 32 单中 7 单被修改或退回</div></div>' +
+    '<div class="metric-card"><div class="metric-label">平均处理时长（AHT）</div><div class="metric-value">4:12<small> / 分钟</small></div><div class="metric-foot">P50 3:40 · P90 7:05 · 目标 ≤ 5:00</div></div>' +
+    '<div class="metric-card"><div class="metric-label">转人工准确率</div><div class="metric-value">92%</div><div class="metric-foot">误转率 6% · 目标召回 ≥ 90%</div></div>' +
+    '</div>' +
+    '<div class="dash-cols">' +
+    '<section class="panel"><div class="panel-head"><span>按店铺对比</span><span class="small muted">四项核心指标</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>店铺</th><th>话术采纳率</th><th>一次填对率</th><th>AHT</th><th>转人工准确率</th><th>AI 草稿字段准确率</th></tr></thead><tbody>' +
+    '<tr><td>学伴旗舰店</td><td>71%</td><td>80%</td><td>3:58</td><td>94%</td><td>89%</td></tr>' +
+    '<tr><td>学伴专卖店</td><td>64%</td><td>75%</td><td>4:31</td><td>90%</td><td>84%</td></tr>' +
+    '<tr><td>学伴官方店</td><td>66%</td><td>77%</td><td>4:20</td><td>91%</td><td>86%</td></tr>' +
+    '</tbody></table></div></section>' +
+    '<section class="panel"><div class="panel-head"><span>质量结构</span><span class="small muted">工单一次填对率</span></div><div class="panel-body">' +
+    '<div class="bar-row"><span>直接采纳 AI 草稿</span><div class="bar-track"><div class="bar-fill" style="width:62%"></div></div><span>62%</span></div>' +
+    '<div class="bar-row"><span>客服补充后提交</span><div class="bar-track"><div class="bar-fill" style="width:16%"></div></div><span>16%</span></div>' +
+    '<div class="bar-row"><span>提交后被修改</span><div class="bar-track"><div class="bar-fill" style="width:14%"></div></div><span>14%</span></div>' +
+    '<div class="bar-row"><span>被退回或作废</span><div class="bar-track"><div class="bar-fill" style="width:8%"></div></div><span>8%</span></div>' +
+    '<div class="small muted mt12">口径：工单一次填对率 = 首次提交后未被退回、关键字段未被修改的工单数 ÷ 提交工单总数。</div>' +
+    '</div></section></div>';
+}
+
+/* ============================================================
+   页面：配置中心-工单模板
+============================================================ */
+function renderTemplates() {
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; }) || state.templates[0];
+  var list = state.templates.map(function (x) {
+    return '<div class="tpl-list-item' + (x.id === t.id ? ' active' : '') + '" onclick="selectTemplate(\'' + x.id + '\')">' +
+      '<div class="t-name">' + esc(x.name) + (x.isDefault ? ' <span class="tag">默认</span>' : '') + '</div>' +
+      '<div class="t-meta">' + x.fields.length + ' 个字段 · ' + (x.isDefault ? '新会话默认使用' : '可切换使用') + '</div></div>';
+  }).join('');
+  var fieldRows = t.fields.map(function (f, i) {
+    return '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td><input type="text" value="' + esc(f.label) + '" onchange="updateTemplateField(' + i + ', \'label\', this.value)"></td>' +
+      '<td><select onchange="updateTemplateField(' + i + ', \'type\', this.value)">' +
+      ['文本', '多行文本', '下拉', '多选', '日期时间', '布尔开关'].map(function (ty) { return '<option' + (ty === f.type ? ' selected' : '') + '>' + ty + '</option>'; }).join('') +
+      '</select></td>' +
+      '<td><label class="row" style="gap:4px;"><input type="checkbox" ' + (f.required ? 'checked' : '') + ' onchange="updateTemplateField(' + i + ', \'required\', this.checked)"> 必填</label></td>' +
+      '<td><select onchange="updateTemplateField(' + i + ', \'source\', this.value)">' +
+      ['会话抽取', 'AI 建议', '人工确认', '系统字段'].map(function (s) { return '<option' + (s === f.source ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
+      '</select></td>' +
+      '<td><button class="btn small" onclick="removeTemplateField(' + i + ')">删除</button></td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="page-head"><div><h1>配置中心 · 工单模板</h1><div class="page-sub">企业可自定义工单类型与字段；平台负责字段抽取和引用校验，企业不能关闭这些能力。</div></div>' +
+    '<div class="head-actions"><button class="btn" onclick="addTemplate()">＋ 新建模板</button><button class="btn primary" onclick="saveTemplate()">保存模板</button></div></div>' +
+    '<div class="tpl-grid">' +
+    '<section class="panel"><div class="panel-head"><span>工单模板列表</span><span class="small muted">' + state.templates.length + ' 个</span></div><div>' + list + '</div>' +
+    '<div class="panel-body" style="border-top:1px solid #dedede;"><div class="small muted">建议：MVP 先预置维修、退货、换货三种模板，企业复制后微调字段。</div></div></section>' +
+    '<section class="panel"><div class="panel-head"><span>模板编辑：' + esc(t.name) + '</span><span class="small muted">保存后对新会话生效，历史工单不受影响</span></div>' +
+    '<div class="panel-body">' +
+    '<div class="row" style="align-items:flex-start;gap:12px;">' +
+    '<div class="field grow"><label>模板名称</label><input class="input" id="tpl-name" value="' + esc(t.name) + '" onchange="updateTemplateName(this.value)"></div>' +
+    '<div class="field grow"><label>用途说明</label><input class="input" value="' + esc(t.desc) + '" onchange="updateTemplateDesc(this.value)"></div>' +
+    '</div>' +
+    '<div class="divider"></div>' +
+    '<div class="row" style="justify-content:space-between;margin-bottom:6px;"><b>字段配置</b><span class="small muted">字段顺序即客服填单时的展示顺序</span></div>' +
+    '<div class="scroll-x"><table class="grid field-table"><thead><tr><th style="width:36px;">#</th><th>字段名称</th><th style="width:120px;">字段类型</th><th style="width:88px;">约束</th><th style="width:120px;">来源 / 抽取方式</th><th style="width:64px;">操作</th></tr></thead>' +
+    '<tbody>' + fieldRows + '</tbody></table></div>' +
+    '<div class="add-field-row">' +
+    '<input class="input" id="new-field-name" type="text" placeholder="新增字段名称，例如：寄回地址">' +
+    '<select class="select" id="new-field-type"><option>文本</option><option>多行文本</option><option>下拉</option><option>多选</option><option>日期时间</option><option>布尔开关</option></select>' +
+    '<label class="row small"><input type="checkbox" id="new-field-required"> 必填</label>' +
+    '<select class="select" id="new-field-source"><option>人工确认</option><option>会话抽取</option><option>AI 建议</option><option>系统字段</option></select>' +
+    '<button class="btn" onclick="addTemplateField()">＋ 添加字段</button>' +
+    '</div>' +
+    '<div class="alert mt12"><div class="small"><b>平台统一兜底（只读）：</b>AI 字段抽取、引用校验、拒答阈值、数值后校验。企业可配置字段名称、是否必填、字段来源，但不能关闭“无依据不生成”的策略。</div></div>' +
+    '</div></section></div>';
+}
+function selectTemplate(id) {
+  state.selectedTemplate = id;
+  render();
+}
+function updateTemplateField(idx, key, val) {
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; });
+  if (!t || !t.fields[idx]) return;
+  t.fields[idx][key] = val;
+}
+function updateTemplateName(val) {
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; });
+  if (t) t.name = val;
+  render();
+}
+function updateTemplateDesc(val) {
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; });
+  if (t) t.desc = val;
+}
+function addTemplateField() {
+  var nameEl = document.getElementById('new-field-name');
+  var name = nameEl ? nameEl.value.trim() : '';
+  if (!name) { showToast('请先填写新增字段名称'); return; }
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; });
+  if (!t) return;
+  if (t.fields.some(function (f) { return f.label === name; })) { showToast('字段名称不能重复'); return; }
+  t.fields.push({
+    label: name,
+    type: document.getElementById('new-field-type').value,
+    required: document.getElementById('new-field-required').checked,
+    source: document.getElementById('new-field-source').value
+  });
+  render();
+  showToast('已添加字段：' + name + '（记得点击“保存模板”）');
+}
+function removeTemplateField(idx) {
+  var t = state.templates.find(function (x) { return x.id === state.selectedTemplate; });
+  if (!t) return;
+  if (t.fields.length <= 1) { showToast('模板至少保留 1 个字段'); return; }
+  if (!confirm('删除字段“' + t.fields[idx].label + '”？已产生工单的历史字段不会被删除。')) return;
+  t.fields.splice(idx, 1);
+  render();
+}
+function saveTemplate() {
+  render();
+  showToast('模板已保存，对新会话生效');
+}
+function addTemplate() {
+  var id = 'tpl-' + Date.now();
+  state.templates.push({ id: id, name: '新建工单模板', desc: '请填写用途说明', isDefault: false, fields: [{ label: '问题描述', type: '多行文本', required: true, source: '人工确认' }] });
+  state.selectedTemplate = id;
+  render();
+  showToast('已新建模板，请修改名称并添加字段');
+}
+
+/* ============================================================
+   页面：配置中心-话术库
+============================================================ */
+function renderScripts() {
+  var rows = state.scripts.map(function (s) {
+    return '<tr>' +
+      '<td><b>' + esc(s.title) + '</b><div class="small muted">' + esc(s.id) + '</div></td>' +
+      '<td>' + esc(s.category) + '</td>' +
+      '<td>' + esc(s.version) + '</td>' +
+      '<td><span class="tag ' + (s.status === '已上架' ? 'ok' : '') + '">' + esc(s.status) + '</span></td>' +
+      '<td>' + esc(s.updated) + '</td>' +
+      '<td><button class="btn small" onclick="toggleScript(\'' + s.id + '\')">' + (s.status === '已上架' ? '下架' : '上架') + '</button></td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="page-head"><div><h1>配置中心 · 话术库</h1><div class="page-sub">企业维护本租户的售后知识来源；下架后不参与新会话检索，历史引用仍可查看。</div></div>' +
+    '<div class="head-actions"><button class="btn primary" onclick="openScriptModal()">＋ 新增话术</button></div></div>' +
+    '<div class="panel"><div class="panel-head"><span>知识 / 话术条目</span><span class="small muted">共 ' + state.scripts.length + ' 条</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>标题</th><th>分类</th><th>版本</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+    '<div class="two-col mt12" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">' +
+    '<div class="panel"><div class="panel-head"><span>品牌语气与必说要点</span><span class="small muted">租户级</span></div><div class="panel-body">' +
+    '<div class="field"><label>品牌语气</label><select class="select"><option>亲切、专业、不过度承诺（默认）</option><option>简洁、直接</option></select></div>' +
+    '<div class="field"><label>必说要点</label><input class="input" value="涉及费用须说明“最终以售后检测结论为准”"></div>' +
+    '<div class="field"><label>禁用词</label><input class="input" value="绝对、保证、肯定、百分百"></div>' +
+    '<button class="btn" onclick="showToast(\'风格配置已保存（原型占位）\')">保存风格配置</button>' +
+    '</div></div>' +
+    '<div class="panel"><div class="panel-head"><span>平台统一兜底（只读）</span></div><div class="panel-body">' +
+    '<div class="kv"><div class="k">检索方式</div><div class="v">向量 + 关键词混合检索</div><div class="k">Top-K</div><div class="v">5</div><div class="k">拒答阈值</div><div class="v">相似度低于 0.35 直接拒答</div><div class="k">引用校验</div><div class="v">仅允许引用当前检索结果，数字必须可在原文找到</div></div>' +
+    '<div class="alert mt8"><div class="small">以上参数由平台统一配置，企业不可修改，用于保证不同租户的回答质量与合规底线。</div></div>' +
+    '</div></div></div>';
+}
+function toggleScript(id) {
+  var s = state.scripts.find(function (x) { return x.id === id; });
+  if (!s) return;
+  s.status = s.status === '已上架' ? '已下架' : '已上架';
+  render();
+  showToast('已' + (s.status === '已上架' ? '上架' : '下架') + '：' + s.title);
+}
+function openScriptModal() {
+  state.modal = { type: 'scriptNew' };
+  renderModal();
+}
+function saveNewScript() {
+  var titleEl = document.getElementById('new-script-title');
+  var bodyEl = document.getElementById('new-script-body');
+  var title = titleEl ? titleEl.value.trim() : '';
+  var body = bodyEl ? bodyEl.value.trim() : '';
+  if (!title || !body) { showToast('标题和正文都需要填写'); return; }
+  var seq = String(state.scripts.length + 1).padStart(3, '0');
+  state.scripts.unshift({
+    id: 'SCR-' + seq,
+    title: title,
+    category: document.getElementById('new-script-cat').value,
+    version: 'v1.0（草稿）',
+    status: '已下架',
+    updated: '2026-12-24'
+  });
+  closeModal();
+  render();
+  showToast('已保存为草稿并置为“已下架”，请确认内容后手动上架');
+}
+
+/* ============================================================
+   角色切换 / 重置 / 初始化
+============================================================ */
+function changeRole(role) {
+  if (!ROLES[role]) return;
+  state.role = role;
+  document.getElementById('top-user').textContent = ROLES[role].short;
+  if (!canAccess(state.route)) {
+    navigate(ROLES[role].home);
+  } else {
+    render();
+  }
+  showToast('已切换角色：' + ROLES[role].label);
+}
+function resetDemo() {
+  if (!confirm('重置演示会清除当前导入、工单草稿、评分和新增配置，恢复初始状态。继续吗？')) return;
+  location.hash = '';
+  location.reload();
+}
+window.addEventListener('hashchange', onHashChange);
+window.addEventListener('DOMContentLoaded', function () {
+  var p = parseHash();
+  if (!p || !NAV.some(function (n) { return n.path === p; })) {
+    history.replaceState(null, '', '#' + ROLES[state.role].home);
+    state.route = ROLES[state.role].home;
+  } else {
+    state.route = p;
+  }
+  if (!canAccess(state.route)) {
+    history.replaceState(null, '', '#' + ROLES[state.role].home);
+    state.route = ROLES[state.role].home;
+  }
+  render();
+});
+</script>
+</body>
+</html>
