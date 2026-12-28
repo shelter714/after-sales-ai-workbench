@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工作台 · 低保真原型 v0.3</title>
+<title>售后 AI 工作台 · 低保真原型 v0.4</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -268,6 +268,7 @@
     line-height: 1.65;
   }
   .bubble-row.agent .bubble { background: #e9e9e9; border-color: #b3b3b3; }
+  .bubble-row.highlighted .bubble { background: #fff4c2; border-color: #c6a13b; box-shadow: 0 0 0 2px rgba(198,161,59,.28); }
   .bubble-meta { font-size: 10px; color: #777; margin-bottom: 3px; display: flex; gap: 8px; }
   .chat-foot {
     padding: 8px 11px;
@@ -359,6 +360,8 @@
     background: #fff;
   }
   .field-row.missing { border-color: #c39a22; background: #fffaf0; }
+  .field-row.low-conf { border-color: #b58a1b; background: #fffdf4; }
+  .low-conf-tip { color: #7a5700; font-size: 11px; margin-top: 4px; }
   .field-label-line {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-bottom: 5px;
@@ -495,7 +498,7 @@
   <header class="topbar">
     <div class="logo-box">▦</div>
     <div class="brand-name">售后 AI 工作台</div>
-    <span class="wire-badge">低保真原型 v0.3 · 灰阶线框 · 仅演示主流程</span>
+    <span class="wire-badge">低保真原型 v0.4 · 灰阶线框 · 仅演示主流程</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -557,7 +560,8 @@ const NAV = [
   { divider: true },
   { path: '/admin/templates', label: '配置中心 · 工单模板', icon: '⚙', roles: ['admin'] },
   { path: '/admin/scripts', label: '配置中心 · 话术库', icon: '≡', roles: ['admin'] },
-  { path: '/admin/feedback', label: '配置中心 · 待优化问题', icon: '!', roles: ['admin'] }
+  { path: '/admin/feedback', label: '配置中心 · 待优化问题', icon: '!', roles: ['admin'] },
+  { path: '/admin/gaps', label: '配置中心 · 知识缺口', icon: '?', roles: ['admin', 'supervisor'] }
 ];
 
 function defaultTemplates() {
@@ -615,7 +619,7 @@ const state = {
   ],
   tickets: [
     {
-      id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', summary: '学伴 S6 · 屏幕碎裂', modified: true,
+      id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', sessionId: 'S-20261223-001', slaOverdue: true, summary: '学伴 S6 · 屏幕碎裂', modified: true,
       fields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '2026-06-18', '是否保内': '否', '订单号': 'DD202606180031', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
       aiFields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '', '是否保内': '否', '订单号': '', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
       history: [
@@ -624,7 +628,7 @@ const state = {
       ]
     },
     {
-      id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', summary: '学伴 S6 · 无法开机', modified: false,
+      id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', sessionId: 'S-20261222-014', slaOverdue: true, summary: '学伴 S6 · 无法开机', modified: false,
       fields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
       aiFields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
       history: [
@@ -633,7 +637,7 @@ const state = {
       ]
     },
     {
-      id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', summary: '学伴 S5 · 电池异常', modified: true,
+      id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', sessionId: 'S-20261223-009', slaOverdue: false, summary: '学伴 S5 · 电池异常', modified: true,
       fields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '否', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
       aiFields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '待核实', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
       history: [
@@ -644,6 +648,10 @@ const state = {
   ],
   feedbackCases: [
     { id: 'FB-20261223-001', question: '学伴 S5 电池平时怎么保养？', answer: '建议避免长时间满电存放，随用随充即可。', reason: '答漏了', note: '没有说明电池更换价格和保修条件。', time: '12-23 15:02', agent: '小林', status: '待处理' }
+  ],
+  knowledgeGaps: [
+    { id: 'KG-20261223-001', question: '学伴 S5 电池能保修多久？', count: 5, lastTime: '12-23 14:20', source: '客服工作台', status: '待处理', faqId: '' },
+    { id: 'KG-20261222-003', question: '学习机进水后还能开机吗？', count: 3, lastTime: '12-22 16:05', source: '客服工作台', status: '待处理', faqId: '' }
   ],
   exportLogs: [],
   templates: defaultTemplates(),
@@ -730,6 +738,7 @@ function render() {
     case '/admin/templates': html = renderTemplates(); break;
     case '/admin/scripts': html = renderScripts(); break;
     case '/admin/feedback': html = renderFeedbackCases(); break;
+    case '/admin/gaps': html = renderKnowledgeGaps(); break;
     default: html = '<div class="empty-box">页面不存在</div>';
   }
   page.innerHTML = html;
@@ -779,9 +788,9 @@ function renderWorkbench() {
       '<div class="import-card" onclick="loadSampleSession()"><div class="ic-title">③ 加载示例会话</div><div class="small muted">学伴 S6 碎屏换屏咨询（内置 4 条消息）</div></div>' +
       '</div>';
   } else {
-    msgHtml = state.messages.map(function (m) {
+    msgHtml = state.messages.map(function (m, idx) {
       var isCustomer = m.sender === 'customer';
-      return '<div class="bubble-row ' + (isCustomer ? 'customer' : 'agent') + '">' +
+      return '<div class="bubble-row ' + (isCustomer ? 'customer' : 'agent') + '" data-msg-idx="' + idx + '">' +
         '<div class="bubble">' +
         '<div class="bubble-meta"><span>' + (isCustomer ? '客户' : '客服') + '</span><span>' + esc(m.ts || '') + '</span></div>' +
         '<div>' + esc(m.text) + '</div>' +
@@ -832,7 +841,7 @@ function renderWorkbench() {
       '<div>' + REFUSED_TEXT + '</div>' +
       '<div class="row mt8"><button class="btn small" onclick="copyScript()">复制拒答话术</button><button class="btn small" onclick="markTransfer()">转人工</button></div>' +
       '</div>' +
-      '<div class="small muted mt8">拒答时引用区隐藏；客服仍可手动生成工单草稿，由人工补全字段。</div>';
+      '<div class="small muted mt8">拒答时引用区隐藏；该问题已自动记录到知识缺口看板，管理员可在配置中心转成 FAQ。客服仍可手动生成工单草稿，由人工补全字段。</div>';
   } else if (state.genState === 'success') {
     var fb = state.feedback;
     aiContent = '<div class="row" style="justify-content:space-between;margin-bottom:6px;">' +
@@ -902,8 +911,65 @@ function renderWorkbench() {
     '<div class="wb-grid">' + chatPanel + aiPanel + '</div>' + drawerHtml;
 }
 
+function draftNeedsConfirm(f) {
+  return !!(f.required && f.conf != null && f.conf < 0.9 && !f.modified && !f.confirmed);
+}
+function findDuplicateTicket() {
+  if (!state.ticketDraft) return null;
+  var sessionId = 'S-20261223-001';
+  var orderField = state.ticketDraft.fields.find(function (f) { return f.label === '订单号'; });
+  var orderNo = orderField ? String(orderField.value || '').trim() : '';
+  return state.tickets.find(function (t) {
+    if (t.sessionId === sessionId) return true;
+    return !!(orderNo && t.fields && t.fields['订单号'] === orderNo);
+  }) || null;
+}
+function getDraftStatus(fields) {
+  var missing = fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  var unconfirmed = fields.filter(draftNeedsConfirm);
+  var dup = findDuplicateTicket();
+  var needDup = !!(dup && !state.ticketDraft.duplicateConfirmed);
+  var parts = [];
+  if (missing.length) parts.push('还缺 ' + missing.length + ' 个必填项：' + missing.map(function (f) { return f.label; }).join('、'));
+  if (unconfirmed.length) parts.push('需确认低置信度字段：' + unconfirmed.map(function (f) { return f.label; }).join('、'));
+  if (needDup) parts.push('请先勾选确认不是重复工单');
+  return {
+    missing: missing, unconfirmed: unconfirmed, dup: dup, needDup: needDup,
+    canSubmit: parts.length === 0,
+    hint: parts.length ? parts.join('；') : '必填项已补全，可以提交'
+  };
+}
+function locateEvidence(idx) {
+  var row = document.querySelector('.bubble-row[data-msg-idx="' + idx + '"]');
+  if (!row) { showToast('未找到对应会话消息'); return; }
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('highlighted');
+  setTimeout(function () { row.classList.remove('highlighted'); }, 1800);
+  showToast('已定位到会话第 ' + (idx + 1) + ' 条消息');
+}
+function confirmDraftField(idx, checked) {
+  var f = state.ticketDraft && state.ticketDraft.fields[idx];
+  if (!f) return;
+  f.confirmed = !!checked;
+  refreshDraftUI();
+}
+function confirmDuplicate(checked) {
+  if (!state.ticketDraft) return;
+  state.ticketDraft.duplicateConfirmed = !!checked;
+  refreshDraftUI();
+}
+
+function draftBadge(f) {
+  var low = draftNeedsConfirm(f);
+  if (f.modified) return '人工修改';
+  if (low) return '低置信度 · 待确认';
+  if (f.conf != null && f.conf < 0.9 && f.confirmed) return '已人工确认';
+  return f.ai ? 'AI 预填' : '需人工填写';
+}
+
 function renderTicketDrawer() {
   var d = state.ticketDraft;
+  var dup = findDuplicateTicket();
   var rows = d.fields.map(function (f, i) {
     var control = '';
     if (f.type === 'select') {
@@ -915,35 +981,48 @@ function renderTicketDrawer() {
     } else {
       control = '<input class="input" type="text" value="' + esc(f.value) + '" placeholder="待补充" oninput="updateDraftField(' + i + ', this.value)">';
     }
-    var badgeText = f.modified ? '人工修改' : (f.ai ? 'AI 预填' : '需人工填写');
+    var low = draftNeedsConfirm(f);
+    var badgeText = draftBadge(f);
     var badgeCls = (f.modified || !f.ai) ? 'manual' : '';
     var conf = f.ai && f.conf != null ? '<span>置信度 ' + Math.round(f.conf * 100) + '%</span>' : '';
-    var evidence = f.evidence ? '<span>依据：' + esc(f.evidence) + '</span>' : '<span>会话中未提及</span>';
+    var evidence = f.evidence
+      ? '<span>依据：' + esc(f.evidence) + (f.evidenceIdx != null ? ' <button class="btn small" type="button" onclick="locateEvidence(' + f.evidenceIdx + ')">定位原文</button>' : '') + '</span>'
+      : '<span>会话中未提及</span>';
+    var confirmBox = (f.conf != null && f.conf < 0.9 && !f.modified)
+      ? '<label class="row small" style="margin-top:6px;color:#7a5700;gap:6px;"><input type="checkbox" onchange="confirmDraftField(' + i + ', this.checked)"' + (f.confirmed ? ' checked' : '') + '> 我已核对上方原文，确认“' + esc(f.label) + '”填写正确</label>'
+      : '';
     var missing = f.required && !String(f.value).trim();
-    return '<div class="field-row' + (missing ? ' missing' : '') + '" data-idx="' + i + '">' +
+    return '<div class="field-row' + (missing ? ' missing' : '') + (low ? ' low-conf' : '') + '" data-idx="' + i + '">' +
       '<div class="field-label-line"><span class="fl">' + esc(f.label) + (f.required ? '<span class="req">*</span>' : ' <span class="small muted">选填</span>') + '</span>' +
       '<span class="ai-badge ' + badgeCls + '">' + badgeText + '</span></div>' +
       control +
       '<div class="field-evidence">' + conf + evidence + '</div>' +
-      (missing ? '<div class="missing-tip">必填项缺失，请补充</div>' : '') +
+      confirmBox +
+      (missing ? '<div class="missing-tip">必填项缺失，请补充</div>' : (low ? '<div class="low-conf-tip">该字段置信度低于 90%，提交前必须人工核对并勾选确认。</div>' : '')) +
       '</div>';
   }).join('');
-  var missing = d.fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  var st = getDraftStatus(d.fields);
+  var dupHtml = dup ? '<div class="alert warn mt8" id="dup-warning"><div class="alert-title">疑似重复建单</div>' +
+    '<div class="small">该会话已存在工单 <b>' + esc(dup.id) + '</b>（' + esc(dup.status) + '，' + esc(dup.agent) + ' · ' + esc(dup.time) + '）。</div>' +
+    '<div class="row mt8"><button class="btn small" type="button" onclick="closeDrawer();openTicket(\'' + dup.id + '\')">查看已有工单</button></div>' +
+    '<label class="row small" style="margin-top:8px;gap:6px;"><input type="checkbox" onchange="confirmDuplicate(this.checked)"' + (d.duplicateConfirmed ? ' checked' : '') + '> 我已核对，不是重复工单，仍要新建</label>' +
+    '</div>' : '';
   return '<aside class="drawer" id="ticket-drawer">' +
     '<div class="drawer-head"><div><h3>工单草稿 · 右侧抽屉</h3><div class="small muted">来源会话：S-20261223-001</div></div><button class="btn small" onclick="closeDrawer()">收起 ✕</button></div>' +
     '<div class="drawer-body">' +
     '<div class="field"><label>工单模板</label><select class="select" onchange="showToast(\'原型仅演示“售后维修工单”模板的字段抽取\')">' +
     state.templates.map(function (t) { return '<option' + (t.id === 'tpl-repair' ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') +
     '</select></div>' +
-    '<div class="alert mt8"><div class="small">AI 会从会话中抽取可提取字段，缺失或需核实的字段标为“待补充”，不会自动猜测。</div></div>' +
+    '<div class="alert mt8"><div class="small">AI 会从会话中抽取可提取字段，缺失或需核实的字段标为“待补充”，不会自动猜测。点击“定位原文”可回到会话核对；低置信度字段需人工勾选确认后才能提交。</div></div>' +
+    dupHtml +
     '<div class="divider"></div>' +
     rows +
     '<div class="field"><label>内部备注 <span class="small muted">（选填）</span></label><textarea class="textarea" rows="2" placeholder="仅内部可见，例如：客户情绪平稳，已告知检测时效。"></textarea></div>' +
     '</div>' +
     '<div class="drawer-foot">' +
-    '<div class="small" id="draft-hint" style="margin-bottom:8px;color:#6b4e00;">' + (missing.length ? '还缺 ' + missing.length + ' 个必填项：' + missing.map(function (f) { return f.label; }).join('、') : '必填项已补全，可以提交') + '</div>' +
+    '<div class="small" id="draft-hint" style="margin-bottom:8px;color:#6b4e00;">' + esc(st.hint) + '</div>' +
     '<div class="row"><button class="btn" onclick="showToast(\'草稿已保存（原型占位）\')">保存草稿</button>' +
-    '<button class="btn primary grow" id="draft-submit" onclick="submitTicket()" ' + (missing.length ? 'disabled' : '') + '>提交工单</button></div>' +
+    '<button class="btn primary grow" id="draft-submit" onclick="submitTicket()" ' + (st.canSubmit ? '' : 'disabled') + '>提交工单</button></div>' +
     '</div></aside>';
 }
 
@@ -954,29 +1033,32 @@ function refreshDraftUI() {
     var row = document.querySelector('.field-row[data-idx="' + i + '"]');
     if (!row) return;
     var missing = f.required && !String(f.value).trim();
+    var low = draftNeedsConfirm(f);
     row.classList.toggle('missing', missing);
+    row.classList.toggle('low-conf', low);
     var badge = row.querySelector('.ai-badge');
     if (badge) {
-      badge.textContent = f.modified ? '人工修改' : (f.ai ? 'AI 预填' : '需人工填写');
+      badge.textContent = draftBadge(f);
       badge.className = 'ai-badge ' + ((f.modified || !f.ai) ? 'manual' : '');
     }
-    var tip = row.querySelector('.missing-tip');
-    if (missing && !tip) {
+    row.querySelectorAll('.missing-tip, .low-conf-tip').forEach(function (el) { el.remove(); });
+    if (missing) {
       var div = document.createElement('div');
       div.className = 'missing-tip';
       div.textContent = '必填项缺失，请补充';
       row.appendChild(div);
-    } else if (!missing && tip) {
-      tip.remove();
+    } else if (low) {
+      var tip = document.createElement('div');
+      tip.className = 'low-conf-tip';
+      tip.textContent = '该字段置信度低于 90%，提交前必须人工核对并勾选确认。';
+      row.appendChild(tip);
     }
   });
-  var missingFields = fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+  var st = getDraftStatus(fields);
   var btn = document.getElementById('draft-submit');
-  if (btn) btn.disabled = missingFields.length > 0;
+  if (btn) btn.disabled = !st.canSubmit;
   var hint = document.getElementById('draft-hint');
-  if (hint) hint.textContent = missingFields.length
-    ? '还缺 ' + missingFields.length + ' 个必填项：' + missingFields.map(function (f) { return f.label; }).join('、')
-    : '必填项已补全，可以提交';
+  if (hint) hint.textContent = st.hint;
 }
 
 function updateDraftField(idx, value) {
@@ -1071,11 +1153,13 @@ function renderModal() {
       '<div class="modal wide"><div class="modal-head"><div><h3>工单详情 · ' + esc(t.id) + '</h3><div class="small muted">' + esc(t.template) + ' · ' + esc(t.shop) + ' · 提交人 ' + esc(t.agent) + ' · ' + esc(t.time) + '</div></div><button class="btn small" onclick="closeModal()">✕</button></div>' +
       '<div class="modal-body">' +
       '<div class="row wrap" style="margin-bottom:10px;"><span class="tag ' + statusCls + '">' + esc(t.status) + '</span>' +
+      (isOverdueTicket(t) ? '<span class="tag err">SLA 超时</span>' : '') +
       '<span class="tag">' + (t.modified ? '客服修改过 AI 草稿' : '直接采纳 AI 草稿') + '</span><span class="tag">来源会话：S-20261223-001</span></div>' +
       reasonHtml +
       '<div class="scroll-x">' + fieldHtml + '</div>' +
       '<div class="divider"></div>' +
       '<div class="kv"><div class="k">会话摘要</div><div class="v">客户反馈学伴 S6 屏幕碎裂，询问换屏价格；客服确认购买约半年、人为摔坏，告知保外维修政策并登记工单。</div>' +
+      '<div class="k">SLA 状态</div><div class="v">' + (isOverdueTicket(t) ? '<span class="tag err">已超时</span> <span class="small muted">待处理/处理中超时工单在列表中高亮，完成后自动消除</span>' : '<span class="tag ok">正常</span>') + '</div>' +
       '<div class="k">状态流转</div><div class="v">' + (canChange ? '<select class="select" style="width:150px;" onchange="changeTicketStatus(\'' + t.id + '\', this.value)">' + statusOptions + '</select> <span class="small muted">（主管可改状态；退回请点底部“退回修改”）</span>' : esc(t.status) + ' <span class="small muted">（当前角色只读）</span>') + '</div>' +
       '<div class="k">操作记录</div><div class="v small">' + (historyHtml || '<span class="muted">暂无操作记录</span>') + '</div></div>' +
       '</div><div class="modal-foot">' + footHtml + '</div></div></div>';
@@ -1111,6 +1195,17 @@ function renderModal() {
       '<div class="field"><label>正文 <span class="req">*</span></label><textarea class="textarea" id="new-script-body" rows="6" placeholder="写清适用条件、处理步骤、费用说明；涉及金额时写明“以售后检测结论为准”。"></textarea></div>' +
       '<div class="alert"><div class="small">保存后生成 v1.0 草稿，默认“已下架”，需要在列表中手动上架后才会参与检索。平台会统一做引用校验与拒答阈值兜底。</div></div>' +
       '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="saveNewScript()">保存草稿</button></div></div></div>';
+  } else if (state.modal.type === 'gapFaq') {
+    var gap = state.knowledgeGaps.find(function (g) { return g.id === state.modal.id; });
+    if (!gap) { closeModal(); return; }
+    root.innerHTML = '<div class="modal-mask" onclick="if(event.target===this) closeModal()">' +
+      '<div class="modal"><div class="modal-head"><h3>知识缺口转 FAQ · ' + esc(gap.id) + '</h3><button class="btn small" onclick="closeModal()">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="alert"><div class="small">该问题累计拒答 <b>' + gap.count + '</b> 次。保存后会在话术库生成一条 FAQ 草稿（默认“已下架”），管理员确认内容并上架后才参与检索。</div></div>' +
+      '<div class="field mt12"><label>FAQ 标题 <span class="req">*</span></label><input class="input" id="gap-faq-title" value="' + esc(gap.question) + '"></div>' +
+      '<div class="field"><label>分类</label><select class="select" id="gap-faq-cat"><option>FAQ</option><option>售后政策</option><option>故障排查</option><option>维修价格</option></select></div>' +
+      '<div class="field"><label>FAQ 正文 <span class="req">*</span></label><textarea class="textarea" id="gap-faq-body" rows="6" placeholder="请补全标准答案、适用条件和处理步骤；涉及金额写明“以售后检测结论为准”。">' + esc('【待完善】请补充该问题的标准处理口径与引用依据。') + '</textarea></div>' +
+      '</div><div class="modal-foot"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="saveGapFaq(\'' + gap.id + '\')">生成 FAQ 草稿</button></div></div></div>';
   }
 }
 function switchImportTab(tab) {
@@ -1256,10 +1351,32 @@ function generateScript() {
   render();
   setTimeout(function () {
     if (state.demoMode === 'error') state.genState = 'error';
-    else if (state.demoMode === 'refused') state.genState = 'refused';
+    else if (state.demoMode === 'refused') { state.genState = 'refused'; recordKnowledgeGap(); }
     else state.genState = 'success';
     render();
   }, 750);
+}
+function recordKnowledgeGap() {
+  var firstCustomer = state.messages.find(function (m) { return m.sender === 'customer'; });
+  var q = firstCustomer ? firstCustomer.text.trim() : '未识别问题';
+  var existing = state.knowledgeGaps.find(function (g) { return g.question === q && g.status === '待处理'; });
+  if (existing) {
+    existing.count += 1;
+    existing.lastTime = '12-28 ' + nowTime();
+  } else {
+    var d = new Date();
+    var stamp = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    var seq = String(state.knowledgeGaps.length + 1).padStart(3, '0');
+    state.knowledgeGaps.unshift({
+      id: 'KG-' + stamp + '-' + seq,
+      question: q,
+      count: 1,
+      lastTime: '12-28 ' + nowTime(),
+      source: '客服工作台',
+      status: '待处理',
+      faqId: ''
+    });
+  }
 }
 function copyScript() {
   var text = (state.genState === 'refused' ? REFUSED_TEXT : SCRIPT_TEXT);
@@ -1327,14 +1444,14 @@ function generateTicketDraft() {
   if (!state.sessionImported) { showToast('请先导入会话'); return; }
   if (state.genState === 'loading' || state.genState === 'idle') return;
   var fields = [
-    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', original: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…' },
-    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', original: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了' },
-    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '' },
-    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', original: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）' },
-    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '' },
-    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', original: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1' }
+    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', original: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…', evidenceIdx: 0 },
+    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', original: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了', evidenceIdx: 0 },
+    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '', evidenceIdx: null },
+    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', original: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）', evidenceIdx: 2, confirmed: false },
+    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '', evidenceIdx: null },
+    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', original: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1（知识库依据，非会话原文）', evidenceIdx: null }
   ];
-  state.ticketDraft = { templateId: 'tpl-repair', fields: fields };
+  state.ticketDraft = { templateId: 'tpl-repair', fields: fields, duplicateConfirmed: false };
   state.drawerOpen = true;
   state.lastTicket = null;
   render();
@@ -1345,9 +1462,17 @@ function closeDrawer() {
 }
 function submitTicket() {
   if (!state.ticketDraft) return;
-  var missing = state.ticketDraft.fields.filter(function (f) { return f.required && !String(f.value).trim(); });
-  if (missing.length) {
-    showToast('还有必填项未补充：' + missing.map(function (f) { return f.label; }).join('、'));
+  var st = getDraftStatus(state.ticketDraft.fields);
+  if (st.missing.length) {
+    showToast('还有必填项未补充：' + st.missing.map(function (f) { return f.label; }).join('、'));
+    return;
+  }
+  if (st.unconfirmed.length) {
+    showToast('请先确认低置信度字段：' + st.unconfirmed.map(function (f) { return f.label; }).join('、'));
+    return;
+  }
+  if (st.needDup) {
+    showToast('请先勾选确认不是重复工单，再提交');
     return;
   }
   var seq = String(state.tickets.filter(function (t) { return t.id.indexOf('TK-20261224-') === 0; }).length + 1).padStart(3, '0');
@@ -1366,6 +1491,8 @@ function submitTicket() {
     agent: '小林',
     time: '12-24 ' + nowTime(),
     status: '待处理',
+    sessionId: 'S-20261223-001',
+    slaOverdue: false,
     summary: (fields['机型'] || '') + ' · ' + (fields['故障类型'] || ''),
     modified: modified,
     fields: fields,
@@ -1394,12 +1521,19 @@ function renderTicketOptions(arr, current, allLabel) {
     return '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(v) + '</option>';
   }).join('');
 }
+function isOverdueTicket(t) {
+  if (!t) return false;
+  if (t.status === '已完成' || t.status === '已退回') return false;
+  return !!t.slaOverdue;
+}
 function getVisibleTickets() {
   var f = state.ticketFilters || {};
   var kw = (f.keyword || '').trim().toLowerCase();
   return state.tickets.filter(function (t) {
     if (state.role === 'agent' && t.agent !== '小林') return false;
     if (f.status && t.status !== f.status) return false;
+    if (f.sla === 'overdue' && !isOverdueTicket(t)) return false;
+    if (f.sla === 'normal' && isOverdueTicket(t)) return false;
     if (f.template && t.template !== f.template) return false;
     if (f.shop && t.shop !== f.shop) return false;
     if (f.agent && t.agent !== f.agent) return false;
@@ -1424,6 +1558,7 @@ function renderTickets() {
   var agents = uniqValues(state.tickets.map(function (t) { return t.agent; }));
   var f = state.ticketFilters || {};
   var activeCount = Object.keys(f).filter(function (k) { return String(f[k] || '').trim(); }).length;
+  var overdueCount = list.filter(isOverdueTicket).length;
   var rows = list.map(function (t) {
     return '<tr class="clickable" onclick="openTicket(\'' + t.id + '\')">' +
       '<td><b>' + esc(t.id) + '</b></td>' +
@@ -1432,7 +1567,7 @@ function renderTickets() {
       '<td>' + esc(t.summary) + '</td>' +
       '<td><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '已退回' ? 'err' : (t.status === '处理中' ? '' : 'warn'))) + '">' + esc(t.status) + '</span></td>' +
       '<td>' + esc(t.agent) + '</td>' +
-      '<td>' + esc(t.time) + '</td>' +
+      '<td>' + esc(t.time) + (isOverdueTicket(t) ? ' <span class="tag err" title="SLA 已超时">SLA 超时</span>' : '') + '</td>' +
       '<td>' + (t.modified ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
       '</tr>';
   }).join('');
@@ -1454,15 +1589,17 @@ function renderTickets() {
   return '<div class="page-head"><div><h1>工单管理</h1><div class="page-sub">' + roleSub + '</div></div>' +
     '<div class="head-actions">' +
     (activeCount ? '<span class="tag warn">已启用 ' + activeCount + ' 个筛选条件</span>' : '') +
+    (overdueCount ? '<span class="tag err">SLA 超时 ' + overdueCount + ' 单</span>' : '<span class="tag ok">暂无 SLA 超时</span>') +
     '<span class="tag">显示 ' + list.length + ' / 全部 ' + allTickets.length + ' 条</span>' +
     exportBtn +
     '</div></div>' +
-    '<div class="panel filter-panel"><div class="panel-head"><span>筛选工单</span><span class="small muted">按状态、模板、店铺、提交人或关键词组合筛选</span></div>' +
+    '<div class="panel filter-panel"><div class="panel-head"><span>筛选工单</span><span class="small muted">按状态、模板、店铺、提交人、SLA 或关键词组合筛选</span></div>' +
     '<div class="panel-body"><div class="filter-row">' +
     '<div class="filter-item"><label>工单状态</label><select class="select" id="tf-status">' + renderTicketOptions(statuses, f.status || '', '全部状态') + '</select></div>' +
     '<div class="filter-item"><label>工单模板</label><select class="select" id="tf-template">' + renderTicketOptions(templateNames, f.template || '', '全部模板') + '</select></div>' +
     '<div class="filter-item"><label>店铺</label><select class="select" id="tf-shop">' + renderTicketOptions(shops, f.shop || '', '全部店铺') + '</select></div>' +
     '<div class="filter-item"><label>提交人</label><select class="select" id="tf-agent">' + renderTicketOptions(agents, f.agent || '', '全部提交人') + '</select></div>' +
+    '<div class="filter-item"><label>SLA 状态</label><select class="select" id="tf-sla"><option value="">全部 SLA</option><option value="overdue"' + (f.sla === 'overdue' ? ' selected' : '') + '>已超时</option><option value="normal"' + (f.sla === 'normal' ? ' selected' : '') + '>未超时</option></select></div>' +
     '<div class="filter-item keyword"><label>关键词</label><input class="input" id="tf-keyword" value="' + esc(f.keyword || '') + '" placeholder="工单号 / 问题摘要 / 订单号" onkeydown="if(event.key===\'Enter\'){applyTicketFilters();}"></div>' +
     '<div class="filter-actions"><button class="btn primary" id="apply-filter-btn" onclick="applyTicketFilters()">筛选工单</button><button class="btn" onclick="resetTicketFilters()">重置</button></div>' +
     '</div></div></div>' +
@@ -1479,13 +1616,14 @@ function applyTicketFilters() {
     template: val('tf-template'),
     shop: val('tf-shop'),
     agent: val('tf-agent'),
+    sla: val('tf-sla'),
     keyword: val('tf-keyword').trim()
   };
   render();
   showToast('已按条件筛选工单');
 }
 function resetTicketFilters() {
-  state.ticketFilters = { status: '', template: '', shop: '', agent: '', keyword: '' };
+  state.ticketFilters = { status: '', template: '', shop: '', agent: '', sla: '', keyword: '' };
   render();
   showToast('已重置筛选条件');
 }
@@ -1873,7 +2011,17 @@ function renderDashboard() {
     '<div class="bar-row"><span>提交后被修改</span><div class="bar-track"><div class="bar-fill" style="width:14%"></div></div><span>14%</span></div>' +
     '<div class="bar-row"><span>被退回或作废</span><div class="bar-track"><div class="bar-fill" style="width:8%"></div></div><span>8%</span></div>' +
     '<div class="small muted mt12">口径：工单一次填对率 = 首次提交后未被退回、关键字段未被修改的工单数 ÷ 提交工单总数。</div>' +
-    '</div></section></div>';
+    '</div></section></div>' +
+    renderDashboardGaps();
+}
+function renderDashboardGaps() {
+  var list = state.knowledgeGaps.slice().sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+  var rows = list.map(function (g) {
+    return '<tr><td>' + esc(g.question) + '</td><td>' + g.count + '</td><td>' + esc(g.lastTime) + '</td><td><span class="tag ' + (g.status === '待处理' ? 'warn' : 'ok') + '">' + esc(g.status) + '</span></td></tr>';
+  }).join('');
+  return '<section class="panel mt12"><div class="panel-head"><span>知识缺口 TOP 5</span><span class="small muted">来自客服工作台拒答记录</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>客户问题</th><th>拒答次数</th><th>最近出现</th><th>处理状态</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="4"><div class="empty-box">暂无拒答记录。</div></td></tr>') + '</tbody></table></div></section>';
 }
 
 /* ============================================================
@@ -1977,6 +2125,75 @@ function addTemplate() {
   state.selectedTemplate = id;
   render();
   showToast('已新建模板，请修改名称并添加字段');
+}
+
+/* ============================================================
+   页面：配置中心-知识缺口
+============================================================ */
+function renderKnowledgeGaps() {
+  var gaps = state.knowledgeGaps;
+  var pending = gaps.filter(function (g) { return g.status === '待处理'; }).length;
+  var converted = gaps.filter(function (g) { return g.status === '已转 FAQ'; }).length;
+  var totalRefused = gaps.reduce(function (sum, g) { return sum + (g.count || 0); }, 0);
+  var isAdmin = state.role === 'admin';
+  var rows = gaps.map(function (g) {
+    var action = '';
+    if (g.status === '待处理') {
+      action = isAdmin
+        ? '<button class="btn small primary" onclick="openGapFaqModal(\'' + g.id + '\')">转成 FAQ</button>'
+        : '<span class="small muted">仅管理员可转 FAQ</span>';
+    } else {
+      action = '<span class="small muted">已生成 ' + esc(g.faqId || 'FAQ 草稿') + '</span>';
+    }
+    return '<tr>' +
+      '<td><b>' + esc(g.question) + '</b><div class="small muted">' + esc(g.id) + ' · 最近 ' + esc(g.lastTime) + '</div></td>' +
+      '<td><span class="tag warn">' + g.count + ' 次</span></td>' +
+      '<td>' + esc(g.source) + '</td>' +
+      '<td><span class="tag ' + (g.status === '待处理' ? 'warn' : 'ok') + '">' + esc(g.status) + '</span>' +
+      (g.faqId ? '<div class="small muted" style="margin-top:4px;">' + esc(g.faqId) + '</div>' : '') + '</td>' +
+      '<td>' + action + '</td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="page-head"><div><h1>拒答与知识缺口看板</h1><div class="page-sub">汇总客服工作台的拒答问题，按问题聚合出现次数；管理员可将高频缺口一键转成 FAQ 草稿。</div></div>' +
+    '<div class="head-actions"><span class="tag warn">待处理 ' + pending + ' 个</span><span class="tag ok">已转 FAQ ' + converted + ' 个</span></div></div>' +
+    '<div class="metric-grid">' +
+    '<div class="metric-card"><div class="metric-label">待处理知识缺口</div><div class="metric-value">' + pending + '</div><div class="metric-foot">按客户问题去重聚合</div></div>' +
+    '<div class="metric-card"><div class="metric-label">累计拒答次数</div><div class="metric-value">' + totalRefused + '</div><div class="metric-foot">客服工作台检出无依据问题</div></div>' +
+    '<div class="metric-card"><div class="metric-label">已转 FAQ</div><div class="metric-value">' + converted + '</div><div class="metric-foot">生成草稿后需到话术库上架</div></div>' +
+    '</div>' +
+    '<div class="panel mt12"><div class="panel-head"><span>知识缺口列表</span><span class="small muted">共 ' + gaps.length + ' 个问题 · 按出现次数与最近时间排序</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>客户问题 / 来源</th><th>出现次数</th><th>来源渠道</th><th>状态</th><th>操作</th></tr></thead>' +
+    '<tbody>' + (rows || '<tr><td colspan="5"><div class="empty-box">暂无知识缺口。客服工作台触发拒答后，相关问题会自动记录在这里。</div></td></tr>') + '</tbody></table></div></div>' +
+    '<div class="alert mt12"><div class="small"><b>闭环说明：</b>客服在会话中遇到无依据问题 → 系统拒答并记录问题 → 管理员查看知识缺口 → 一键生成 FAQ 草稿 → 到话术库完善并上架 → 后续同类问题可正常检索回答。</div></div>';
+}
+function openGapFaqModal(id) {
+  state.modal = { type: 'gapFaq', id: id };
+  renderModal();
+}
+function saveGapFaq(id) {
+  var gap = state.knowledgeGaps.find(function (g) { return g.id === id; });
+  if (!gap) return;
+  var titleEl = document.getElementById('gap-faq-title');
+  var bodyEl = document.getElementById('gap-faq-body');
+  var title = titleEl ? titleEl.value.trim() : '';
+  var body = bodyEl ? bodyEl.value.trim() : '';
+  if (!title || !body) { showToast('FAQ 标题和正文都需要填写'); return; }
+  var seq = String(state.scripts.length + 1).padStart(3, '0');
+  var scriptId = 'SCR-' + seq;
+  var catEl = document.getElementById('gap-faq-cat');
+  state.scripts.unshift({
+    id: scriptId,
+    title: title,
+    category: catEl ? catEl.value : 'FAQ',
+    version: 'v1.0（草稿）',
+    status: '已下架',
+    updated: '2026-12-28'
+  });
+  gap.status = '已转 FAQ';
+  gap.faqId = scriptId;
+  closeModal();
+  render();
+  showToast('已生成 FAQ 草稿 ' + scriptId + '，请到话术库完善并上架');
 }
 
 /* ============================================================
