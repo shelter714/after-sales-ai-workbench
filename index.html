@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工作台 · 低保真原型 v0.1</title>
+<title>售后 AI 工作台 · 低保真原型 v0.2</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -375,6 +375,15 @@
   }
   .missing-tip { color: #7a5700; font-size: 11px; margin-top: 4px; }
 
+  /* ===== 工单筛选 ===== */
+  .filter-panel { margin-bottom: 12px; }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .filter-item { width: 138px; }
+  .filter-item.keyword { flex: 1; min-width: 190px; }
+  .filter-item label { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
+  .filter-actions { display: flex; gap: 8px; margin-left: auto; }
+  .filter-summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
   /* ===== 质检 ===== */
   .qa-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
   .qa-list { max-height: calc(100vh - 190px); overflow-y: auto; }
@@ -486,7 +495,7 @@
   <header class="topbar">
     <div class="logo-box">▦</div>
     <div class="brand-name">售后 AI 工作台</div>
-    <span class="wire-badge">低保真原型 v0.1 · 灰阶线框 · 仅演示主流程</span>
+    <span class="wire-badge">低保真原型 v0.2 · 灰阶线框 · 仅演示主流程</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -595,6 +604,7 @@ const state = {
   ticketDraft: null,
   drawerOpen: false,
   lastTicket: null,
+  ticketFilters: { status: '', template: '', shop: '', agent: '', keyword: '' },
   selectedQa: 'S-20261224-001',
   qaDraft: { accuracy: 0, basis: 0, ticket: 0, transfer: '' },
   qaList: [
@@ -1254,11 +1264,44 @@ function submitTicket() {
 /* ============================================================
    页面：工单管理
 ============================================================ */
+function uniqValues(arr) {
+  return arr.filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+}
+function renderTicketOptions(arr, current, allLabel) {
+  return '<option value="">' + esc(allLabel) + '</option>' + arr.map(function (v) {
+    return '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(v) + '</option>';
+  }).join('');
+}
+function getVisibleTickets() {
+  var f = state.ticketFilters || {};
+  var kw = (f.keyword || '').trim().toLowerCase();
+  return state.tickets.filter(function (t) {
+    if (state.role === 'agent' && t.agent !== '小林') return false;
+    if (f.status && t.status !== f.status) return false;
+    if (f.template && t.template !== f.template) return false;
+    if (f.shop && t.shop !== f.shop) return false;
+    if (f.agent && t.agent !== f.agent) return false;
+    if (kw) {
+      var hay = [t.id, t.template, t.shop, t.summary, t.status, t.agent, t.time]
+        .concat(Object.keys(t.fields || {}).map(function (k) { return t.fields[k]; }))
+        .join(' ').toLowerCase();
+      if (hay.indexOf(kw) === -1) return false;
+    }
+    return true;
+  });
+}
 function renderTickets() {
-  var list = state.tickets.filter(function (t) {
+  var list = getVisibleTickets();
+  var allTickets = state.tickets.filter(function (t) {
     if (state.role === 'agent') return t.agent === '小林';
     return true;
   });
+  var statuses = ['待处理', '处理中', '已完成'];
+  var templateNames = uniqValues(state.tickets.map(function (t) { return t.template; }));
+  var shops = uniqValues(state.tickets.map(function (t) { return t.shop; }));
+  var agents = uniqValues(state.tickets.map(function (t) { return t.agent; }));
+  var f = state.ticketFilters || {};
+  var activeCount = Object.keys(f).filter(function (k) { return String(f[k] || '').trim(); }).length;
   var rows = list.map(function (t) {
     return '<tr class="clickable" onclick="openTicket(\'' + t.id + '\')">' +
       '<td><b>' + esc(t.id) + '</b></td>' +
@@ -1271,13 +1314,125 @@ function renderTickets() {
       '<td>' + (t.modified ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
       '</tr>';
   }).join('');
-  return '<div class="page-head"><div><h1>工单管理</h1><div class="page-sub">' +
-    (state.role === 'agent' ? '当前角色：一线客服，仅展示本人提交的工单。' : (state.role === 'qa' ? '当前角色：质检部门，只读查看工单。' : '当前角色：售后主管，可查看授权店铺全部工单并修改状态。')) +
-    '</div></div><div class="head-actions"><span class="tag">共 ' + list.length + ' 条</span></div></div>' +
+  var roleSub = state.role === 'agent'
+    ? '当前角色：一线客服，仅展示本人提交的工单。'
+    : (state.role === 'qa' ? '当前角色：质检部门，只读查看工单，支持按条件筛选并一键导出全部工单为 Excel。' : '当前角色：售后主管，可查看授权店铺全部工单并修改状态。');
+  var exportBtn = state.role === 'qa'
+    ? '<button class="btn" id="export-tickets-btn" onclick="exportAllTickets()">导出全部工单（Excel）</button>'
+    : '';
+  return '<div class="page-head"><div><h1>工单管理</h1><div class="page-sub">' + roleSub + '</div></div>' +
+    '<div class="head-actions">' +
+    (activeCount ? '<span class="tag warn">已启用 ' + activeCount + ' 个筛选条件</span>' : '') +
+    '<span class="tag">显示 ' + list.length + ' / 全部 ' + allTickets.length + ' 条</span>' +
+    exportBtn +
+    '</div></div>' +
+    '<div class="panel filter-panel"><div class="panel-head"><span>筛选工单</span><span class="small muted">按状态、模板、店铺、提交人或关键词组合筛选</span></div>' +
+    '<div class="panel-body"><div class="filter-row">' +
+    '<div class="filter-item"><label>工单状态</label><select class="select" id="tf-status">' + renderTicketOptions(statuses, f.status || '', '全部状态') + '</select></div>' +
+    '<div class="filter-item"><label>工单模板</label><select class="select" id="tf-template">' + renderTicketOptions(templateNames, f.template || '', '全部模板') + '</select></div>' +
+    '<div class="filter-item"><label>店铺</label><select class="select" id="tf-shop">' + renderTicketOptions(shops, f.shop || '', '全部店铺') + '</select></div>' +
+    '<div class="filter-item"><label>提交人</label><select class="select" id="tf-agent">' + renderTicketOptions(agents, f.agent || '', '全部提交人') + '</select></div>' +
+    '<div class="filter-item keyword"><label>关键词</label><input class="input" id="tf-keyword" value="' + esc(f.keyword || '') + '" placeholder="工单号 / 问题摘要 / 订单号" onkeydown="if(event.key===\'Enter\'){applyTicketFilters();}"></div>' +
+    '<div class="filter-actions"><button class="btn primary" id="apply-filter-btn" onclick="applyTicketFilters()">筛选工单</button><button class="btn" onclick="resetTicketFilters()">重置</button></div>' +
+    '</div></div></div>' +
     '<div class="panel"><div class="panel-head"><span>工单列表</span><span class="small muted">点击任意行查看工单详情</span></div>' +
     '<div class="scroll-x"><table class="grid"><thead><tr><th>工单号</th><th>模板</th><th>店铺</th><th>客户/问题摘要</th><th>状态</th><th>提交人</th><th>提交时间</th><th>AI 草稿</th></tr></thead>' +
-    '<tbody>' + (rows || '<tr><td colspan="8"><div class="empty-box">暂无工单</div></td></tr>') + '</tbody></table></div></div>' +
+    '<tbody>' + (rows || '<tr><td colspan="8"><div class="empty-box">暂无符合筛选条件的工单，请调整筛选条件或点击“重置”。</div></td></tr>') + '</tbody></table></div></div>' +
     '<div class="alert mt12"><div class="small">口径提示：工单“一次填对”指首次提交后未被主管退回、且关键字段未被修改。当前页面只展示原型数据。</div></div>';
+}
+function applyTicketFilters() {
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  state.ticketFilters = {
+    status: val('tf-status'),
+    template: val('tf-template'),
+    shop: val('tf-shop'),
+    agent: val('tf-agent'),
+    keyword: val('tf-keyword').trim()
+  };
+  render();
+  showToast('已按条件筛选工单');
+}
+function resetTicketFilters() {
+  state.ticketFilters = { status: '', template: '', shop: '', agent: '', keyword: '' };
+  render();
+  showToast('已重置筛选条件');
+}
+function buildTicketExportData() {
+  var all = state.tickets.slice();
+  var baseHeaders = ['工单号', '工单模板', '店铺', '客户/问题摘要', '状态', '提交人', '提交时间', 'AI 草稿修改情况'];
+  var fieldKeys = [];
+  all.forEach(function (t) {
+    Object.keys(t.fields || {}).forEach(function (k) {
+      if (fieldKeys.indexOf(k) === -1) fieldKeys.push(k);
+    });
+  });
+  var headers = baseHeaders.concat(fieldKeys);
+  var rows = all.map(function (t) {
+    return [t.id, t.template, t.shop, t.summary, t.status, t.agent, t.time, t.modified ? '已修改 AI 草稿' : '直接采纳 AI 草稿']
+      .concat(fieldKeys.map(function (k) { return (t.fields && t.fields[k] != null) ? t.fields[k] : ''; }));
+  });
+  var d = new Date();
+  var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  return { count: all.length, headers: headers, rows: rows, filename: '售后工单_' + stamp };
+}
+function writeTicketXlsx(data) {
+  var ws = XLSX.utils.aoa_to_sheet([data.headers].concat(data.rows));
+  ws['!cols'] = data.headers.map(function (h) {
+    if (h === '客户/问题摘要') return { wch: 30 };
+    if (h === '处理方案') return { wch: 48 };
+    if (h === '提交时间' || h === '购买时间') return { wch: 18 };
+    return { wch: Math.max(12, Math.min(24, String(h).length * 2 + 6)) };
+  });
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '工单列表');
+  XLSX.writeFile(wb, data.filename + '.xlsx');
+  showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xlsx');
+}
+function downloadTicketXlsFallback(data) {
+  var html = '<html><head><meta charset="UTF-8"></head><body><table border="1"><thead><tr>' +
+    data.headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+    '</tr></thead><tbody>' +
+    data.rows.map(function (r) {
+      return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
+    }).join('') +
+    '</tbody></table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = data.filename + '.xls';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  showToast('已导出全部 ' + data.count + ' 条工单：' + data.filename + '.xls');
+}
+function loadXlsxLib(cb) {
+  if (window.XLSX) { cb(true); return; }
+  if (window.__xlsxLoading) { window.__xlsxLoading.push(cb); return; }
+  window.__xlsxLoading = [cb];
+  var script = document.createElement('script');
+  var done = false;
+  function finish(ok) {
+    if (done) return;
+    done = true;
+    var cbs = window.__xlsxLoading || [];
+    window.__xlsxLoading = null;
+    cbs.forEach(function (fn) { fn(ok && !!window.XLSX); });
+  }
+  script.src = 'https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  script.onload = function () { finish(true); };
+  script.onerror = function () { finish(false); };
+  setTimeout(function () { if (!done) finish(false); }, 4000);
+  document.head.appendChild(script);
+}
+function exportAllTickets() {
+  var data = buildTicketExportData();
+  if (!data.count) { showToast('暂无可导出的工单'); return; }
+  if (window.XLSX) { writeTicketXlsx(data); return; }
+  showToast('正在准备 Excel 导出…');
+  loadXlsxLib(function (ok) {
+    if (ok && window.XLSX) writeTicketXlsx(data);
+    else downloadTicketXlsFallback(data);
+  });
 }
 function openTicket(id) {
   state.modal = { type: 'ticket', id: id };
