@@ -1,7 +1,8 @@
 {
   "label": "after-fix",
-  "generatedAt": "2026-12-29T13:47:35.687Z",
+  "generatedAt": "2026-12-29T14:11:04.123Z",
   "dataset": "eval/sessions_40.jsonl",
+  "datasetSha256": "66f6779e4cd6bec4168fd7ba491bb971f7f7adab037ba23787224537881f04af",
   "totalCases": 40,
   "categoryCounts": {
     "complete": 10,
@@ -27,20 +28,23 @@
       "total": 114,
       "percent": 100
     },
-    "ticketSubmission": {
-      "success": 28,
+    "ticketValidationPass": {
+      "passed": 28,
       "total": 28,
-      "percent": 100
+      "percent": 100,
+      "definition": "模拟补齐必填项并勾选确认后，getDraftStatus(draft).canSubmit === true 的比例；只验证提交前校验，不验证真实提交/退回/重提。"
     },
-    "ragRefusalAccuracy": {
+    "qaDecisionAccuracy": {
       "correct": 40,
       "total": 40,
-      "percent": 100
+      "percent": 100,
+      "definition": "全部样本的回答/拒答决策与预期一致的比例。"
     },
     "knowledgeGapRefusalRecall": {
       "refused": 10,
       "total": 10,
-      "percent": 100
+      "percent": 100,
+      "definition": "预期拒答（知识不足）样本中被正确拒答的比例。"
     }
   },
   "diagnostics": {
@@ -131,5 +135,5 @@
   },
   "failures": [],
   "failureCount": 0,
-  "scopeNote": "离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。"
+  "scopeNote": "离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。工单提交校验通过率仅检查 canSubmit，不代表完整提交与退回重提闭环。"
 }

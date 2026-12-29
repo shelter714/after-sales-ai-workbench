@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工单辅助工作台 · 低保真原型 v0.6</title>
+<title>售后 AI 工单辅助工作台 · 低保真原型 v0.7</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -512,7 +512,7 @@
   <header class="topbar">
     <div class="logo-box">▦</div>
     <div class="brand-name">售后 AI 工单辅助工作台</div>
-    <span class="wire-badge">低保真原型 v0.6 · RAG 联动与工单草稿</span>
+    <span class="wire-badge">低保真原型 v0.7 · RAG 联调与口径校准</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -2402,7 +2402,7 @@ function copyScript() {
       }
     }
     render();
-    showToast(isRefused ? '已复制拒答话术' : '已复制话术文本（记为已采纳该建议）');
+    showToast(isRefused ? '已复制拒答话术' : '已复制话术文本（记为采纳代理）');
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(plain).then(markCopied).catch(function () {
@@ -3102,10 +3102,10 @@ function eventDetail(e) {
   if (e.type === 'session_import') return (e.shop || '') + (e.platform ? ' · ' + e.platform : '');
   if (e.type === 'session_ended') return (e.endedBy === 'ticket_submitted' ? '提交工单后自动结束' : '手动结束') + ' · 会话时长 ' + fmtDuration(e.durationMs);
   if (e.type === 'script_generated') return (e.shop || '') + (e.decision ? ' · ' + e.decision : '') + ' · ' + (e.source === 'live' ? '真实RAG' : '模拟RAG');
-  if (e.type === 'script_copied') return (e.shop || '') + ' · 采纳建议';
+  if (e.type === 'script_copied') return (e.shop || '') + ' · 复制话术（采纳代理）';
   if (e.type === 'rag_refused') return (e.source === 'live' ? '真实RAG' : '模拟RAG') + ' · 已记知识缺口';
   if (e.type === 'rag_failed') return (e.source === 'live' ? '真实RAG' : '模拟RAG') + ' · ' + (e.error || '接口失败');
-  if (e.type === 'refusal_copied') return (e.shop || '') + ' · 不计入采纳率';
+  if (e.type === 'refusal_copied') return (e.shop || '') + ' · 不计入话术复制率';
   if (e.type === 'rag_mode_changed') return e.ragMode === 'live' ? '真实 RAG 接口' : '内置模拟 RAG';
   if (e.type === 'knowledge_gap_recorded') return e.question || '';
   if (e.type === 'transfer_triggered') return e.shop || '';
@@ -3139,13 +3139,14 @@ function computeMetricsFor(events, tickets, qaList) {
   var qaNotApplicable = qaRawList.filter(function (x) { return x === '不适用'; }).length;
   var qaDecisionList = qaRawList.filter(function (x) { return x === '合理' || x === '不合理'; });
   var qaPass = qaDecisionList.filter(function (x) { return x === '合理'; }).length;
-  var adoptRate = genCount ? copCount / genCount : null;
+  var copyRate = genCount ? copCount / genCount : null;
+  var ahtMean = endDurations.length ? endDurations.reduce(function (a, b) { return a + b; }, 0) / endDurations.length : null;
   return {
     events: events, tickets: tickets,
-    genCount: genCount, copCount: copCount, adoptRate: adoptRate, copyRate: adoptRate,
+    genCount: genCount, copCount: copCount, copyRate: copyRate,
     submittedCount: tickets.length, onceCount: onceCorrect.length,
     onceRate: tickets.length ? onceCorrect.length / tickets.length : null,
-    durations: endDurations, ahtP50: percentile(endDurations, 0.5), ahtP90: percentile(endDurations, 0.9),
+    durations: endDurations, ahtMean: ahtMean, ahtP50: percentile(endDurations, 0.5), ahtP90: percentile(endDurations, 0.9),
     transferCount: events.filter(function (e) { return e.type === 'transfer_triggered'; }).length,
     annotatedCount: annotated.length, shouldTotal: shouldTotal, actualTransfers: actualTotal, correctTransfers: correctTransfers,
     missedTransfers: shouldTotal - correctTransfers, wrongTransfers: actualTotal - correctTransfers,
@@ -3163,9 +3164,9 @@ function pct(rate) { return rate == null ? '暂无数据' : Math.round(rate * 10
 function ratioText(num, den) { return num + '/' + den; }
 function renderDashboard() {
   var m = computeDashboardMetrics();
-  var adoptVal = pct(m.adoptRate);
+  var copyVal = pct(m.copyRate);
   var onceVal = pct(m.onceRate);
-  var ahtVal = m.ahtP50 == null ? '暂无数据' : fmtDuration(m.ahtP50);
+  var ahtVal = m.ahtMean == null ? '暂无数据' : fmtDuration(m.ahtMean);
   var recallVal = pct(m.recallRate);
   var precisionVal = pct(m.precisionRate);
   var shopSet = ['学伴旗舰店', '学伴专卖店', '学伴官方店'];
@@ -3179,9 +3180,9 @@ function renderDashboard() {
     );
     return '<tr><td>' + esc(shop) + '</td><td>' + sm.submittedCount + '</td><td>' +
       (sm.onceRate == null ? '暂无数据' : pct(sm.onceRate) + '（' + ratioText(sm.onceCount, sm.submittedCount) + '）') + '</td><td>' +
-      sm.genCount + '</td><td>' + (sm.adoptRate == null ? '暂无数据' : pct(sm.adoptRate) + '（' + ratioText(sm.copCount, sm.genCount) + '）') + '</td><td>' +
+      sm.genCount + '</td><td>' + (sm.copyRate == null ? '暂无数据' : pct(sm.copyRate) + '（' + ratioText(sm.copCount, sm.genCount) + '）') + '</td><td>' +
       (sm.recallRate == null ? '暂无数据' : pct(sm.recallRate) + '（' + ratioText(sm.correctTransfers, sm.shouldTotal) + '）') + '</td><td>' +
-      (sm.ahtP50 == null ? '暂无数据' : fmtDuration(sm.ahtP50) + '（' + sm.durations.length + '）') + '</td></tr>';
+      (sm.ahtMean == null ? '暂无数据' : fmtDuration(sm.ahtMean) + '（' + sm.durations.length + '）') + '</td></tr>';
   }).join('');
   var recent = m.events.slice().sort(function (a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); }).slice(0, 18);
   var eventRows = recent.length ? recent.map(function (e) {
@@ -3193,16 +3194,16 @@ function renderDashboard() {
     : '暂无标注样本：需在“质检抽检”中标注是否应转人工后统计';
   return '<div class="page-head"><div><h1>指标看板</h1><div class="page-sub">全部来自当前原型的模拟操作记录（事件、工单与 QA 标注）实时计算；没有样本时显示“暂无数据”，不使用写死的百分比。</div></div>' +
     '<div class="head-actions"><span class="tag">模拟操作记录 · 实时计算</span><span class="tag">事件 ' + m.events.length + ' 条 · 工单 ' + m.tickets.length + ' 张</span></div></div>' +
-    '<div class="alert mt8"><div class="small"><b>指标口径（v0.6）：</b>话术采纳率 = 被采纳建议数 ÷ 有效生成建议数（按 suggestionId 去重，复制成功一次记采纳；拒答话术复制不计入）；工单一次填对率 = 首次提交且无关键字段修改、无退回的工单数 ÷ 提交工单数（全部提交工单为分母）；处理时长 = 会话结束时间 − 会话开始时间（手动结束或提交工单后自动结束）；转人工召回率 = 正确转人工数 ÷ 应转人工数，精确率 = 正确转人工数 ÷ 实际转人工数（以质检抽检中的“是否应转人工”标注为真值）。</div></div>' +
+    '<div class="alert mt8"><div class="small"><b>指标口径（v0.7）：</b>话术复制率（采纳代理） = 被复制建议数 ÷ 有效生成建议数（按 suggestionId 去重，复制成功一次记为采纳代理；当前暂无编辑后采纳埋点；拒答话术复制不计入）；工单一次填对率 = 首次提交且无关键字段修改、无退回的工单数 ÷ 提交工单数（全部提交工单为分母）；平均处理时长（AHT） = 已结束会话处理时长之和 ÷ 已结束会话数（时长 = 会话结束 − 开始，手动结束或提交工单后自动结束；P50/P90 为辅助分布）；转人工召回率 = 正确转人工数 ÷ 应转人工数，精确率 = 正确转人工数 ÷ 实际转人工数（以质检抽检中的“是否应转人工”标注为真值）。</div></div>' +
     '<div class="metric-grid">' +
-    '<div class="metric-card"><div class="metric-label">话术采纳率</div><div class="metric-value">' + adoptVal + '</div><div class="metric-foot">已采纳 <b>' + m.copCount + '</b> / 有效生成 <b>' + m.genCount + '</b> 条建议' + (m.genCount ? '' : ' · 暂无样本') + '；按 suggestionId 去重</div></div>' +
+    '<div class="metric-card"><div class="metric-label">话术复制率（采纳代理）</div><div class="metric-value">' + copyVal + '</div><div class="metric-foot">复制 <b>' + m.copCount + '</b> / 有效生成 <b>' + m.genCount + '</b> 条建议' + (m.genCount ? '' : ' · 暂无样本') + '；按 suggestionId 去重；暂无编辑后采纳埋点</div></div>' +
     '<div class="metric-card"><div class="metric-label">工单一次填对率</div><div class="metric-value">' + onceVal + '</div><div class="metric-foot">首次提交无修改、无退回 <b>' + m.onceCount + '</b> / 提交工单 <b>' + m.submittedCount + '</b> 张' + (m.submittedCount ? '' : ' · 暂无样本') + '</div></div>' +
-    '<div class="metric-card"><div class="metric-label">处理时长（会话结束 − 开始）</div><div class="metric-value">' + ahtVal + '</div><div class="metric-foot">' + (m.durations.length ? 'P50 ' + fmtDuration(m.ahtP50) + ' · P90 ' + fmtDuration(m.ahtP90) + ' · 样本 ' + m.durations.length + ' 个已结束会话' : '暂无样本：在工作台点击“结束会话”或提交工单后生成') + '</div></div>' +
+    '<div class="metric-card"><div class="metric-label">平均处理时长（AHT）</div><div class="metric-value">' + ahtVal + '</div><div class="metric-foot">' + (m.durations.length ? '平均 = Σ会话时长 ÷ 已结束会话数；P50 ' + fmtDuration(m.ahtP50) + ' · P90 ' + fmtDuration(m.ahtP90) + ' · 样本 ' + m.durations.length + ' 个' : '暂无样本：在工作台点击“结束会话”或提交工单后生成') + '</div></div>' +
     '<div class="metric-card"><div class="metric-label">转人工召回率 <span class="small muted">· 精确率 ' + precisionVal + '</span></div><div class="metric-value">' + recallVal + '</div><div class="metric-foot">' + transferFoot + '</div></div>' +
     '</div>' +
     '<div class="dash-cols">' +
     '<section class="panel"><div class="panel-head"><span>按店铺对比（实时派生）</span><span class="small muted">同一套口径按店铺过滤</span></div>' +
-    '<div class="scroll-x"><table class="grid"><thead><tr><th>店铺</th><th>提交工单</th><th>一次填对率</th><th>话术建议</th><th>话术采纳率</th><th>转人工召回率</th><th>处理时长 P50</th></tr></thead><tbody>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>店铺</th><th>提交工单</th><th>一次填对率</th><th>话术建议</th><th>话术复制率</th><th>转人工召回率</th><th>平均处理时长</th></tr></thead><tbody>' +
     shopRows + '</tbody></table></div>' +
     '<div class="panel-body"><div class="small muted">说明：工单一次填对率的分母是所有提交工单（含待处理、处理中、已完成、已退回）；人工修改过字段或发生退回的工单不计为一次填对。处理时长以 session_ended 事件为准，不再取工单字段里的导入→提交耗时。</div></div></section>' +
     '<section class="panel"><div class="panel-head"><span>最近操作事件</span><span class="small muted">最多展示 18 条</span></div><div class="panel-body">' + eventRows + '</div></section></div>' +

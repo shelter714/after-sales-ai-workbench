@@ -1,0 +1,24 @@
+{
+  "captured_at": "2026-12-29 22:09:55",
+  "url": "http://127.0.0.1:8001/api/health",
+  "http_status": 200,
+  "wall_ms": 5.6,
+  "body": {
+    "ok": true,
+    "name": "售后知识库 RAG 问答助手",
+    "kb": {
+      "document_count": 13,
+      "chunk_count": 68,
+      "categories": {
+        "售后政策": 16,
+        "故障排查": 27,
+        "维修与费用": 10,
+        "客服规范": 5,
+        "常见问题": 6,
+        "产品信息": 4
+      }
+    },
+    "api_key_configured": false,
+    "min_score": 0.05
+  }
+}

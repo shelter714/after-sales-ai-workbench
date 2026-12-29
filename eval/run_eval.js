@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 /**
- * 售后 AI 工作台 · 40 条模拟会话离线评测
- * 用法: node eval/run_eval.js [--out eval/report.json] [--label before-fix]
+ * 售后 AI 工作台 · 模拟会话离线评测
+ * 用法: node eval/run_eval.js [--data eval/sessions_40.jsonl] [--out eval/report.json] [--label before-fix]
  *
  * 直接加载 index.html 中的原型脚本，在 Node vm 中调用真实抽取/判定/草稿/提交校验函数。
  * 说明：这是对原型内置模拟 RAG 与抽取规则的离线评测，不代表真实 RAG /api/ask 的线上效果。
+ * 指标口径：
+ * - 工单提交校验通过率：模拟补齐必填项并勾选确认后 getDraftStatus(draft).canSubmit === true 的比例；
+ *   尚未验证真实提交、退回、修改、重提的完整闭环。
+ * - 问答决策准确率：全部样本中“回答 vs 拒答”决策与预期一致的比例。
+ * - 知识不足拒答召回率：预期拒答样本中被正确拒答的比例。
  */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -59,13 +65,19 @@ const fns = {
   getTemplateById: vm.runInContext('getTemplateById', sandbox)
 };
 
-const outArg = process.argv.indexOf('--out');
-const outFile = outArg !== -1 ? process.argv[outArg + 1] : path.join(__dirname, 'report_latest.json');
-const labelArg = process.argv.indexOf('--label');
-const label = labelArg !== -1 ? process.argv[labelArg + 1] : 'run';
+const argVal = (flag, fallback) => {
+  const i = process.argv.indexOf(flag);
+  return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const dataArg = argVal('--data', 'eval/sessions_40.jsonl');
+const dataFile = path.isAbsolute(dataArg) ? dataArg : path.resolve(root, dataArg);
+const outFile = path.isAbsolute(argVal('--out', '')) ? argVal('--out', '') : path.resolve(root, argVal('--out', 'eval/report_latest.json'));
+const label = argVal('--label', 'run');
+const datasetRel = path.relative(root, dataFile).replace(/\\/g, '/');
 
-const lines = fs.readFileSync(path.join(__dirname, 'sessions_40.jsonl'), 'utf8').trim().split('\n');
+const lines = fs.readFileSync(dataFile, 'utf8').trim().split('\n');
 const cases = lines.map((l) => JSON.parse(l));
+const datasetSha256 = crypto.createHash('sha256').update(fs.readFileSync(dataFile)).digest('hex');
 const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const fillValue = (label) => ({
   '订单号': 'DD202612299999', '故障现象': '待人工确认故障', '购买时间': '2026年1月1日',
@@ -178,7 +190,7 @@ for (const c of cases) {
     if (c.category === 'duplicate') { dupCaseTotal++; if (!!dup === exp.duplicate) dupCaseOk++; else fail(c, 'duplicate', '重复工单检测与预期不一致', exp.duplicate, dup ? dup.id : false); }
   }
 
-  // 3) 工单提交成功率（模拟客服补齐必填项并勾选确认后，校验能否提交）
+  // 3) 工单提交校验通过率（模拟客服补齐必填项并勾选确认后，只校验 canSubmit；未走真实提交/退回/重提）
   if (exp.ticketExpected) {
     submitTotal++; cs.submitTotal++;
     if (!draft) draft = fns.buildTicketDraft(templateId, ctx, decision);
@@ -193,7 +205,7 @@ for (const c of cases) {
     else fail(c, 'submit', '模拟补齐必填项并确认后仍无法提交', 'canSubmit=true', st.hint);
   }
 
-  // 4) 知识不足拒答（内置模拟 RAG 正常模式）
+  // 4) 问答决策准确率 + 知识不足拒答召回率（内置模拟 RAG 正常模式；决策包含全部 40 条回答/拒答）
   ragTotal++; cs.ragTotal++;
   state.selectedScenario = 'repair';
   const question = fns.extractRAGQuestion(c.messages);
@@ -209,16 +221,26 @@ const pct = (n, d) => d ? Number((n / d * 100).toFixed(1)) : null;
 const summary = {
   label,
   generatedAt: new Date().toISOString(),
-  dataset: 'eval/sessions_40.jsonl',
+  dataset: datasetRel,
+  datasetSha256,
   totalCases: cases.length,
   categoryCounts: cases.reduce((a, c) => { a[c.category] = (a[c.category] || 0) + 1; return a; }, {}),
   metrics: {
     fieldAccuracy: { correct: fieldOk, total: fieldTotal, percent: pct(fieldOk, fieldTotal) },
     missingDetection: { detected: missDetected, expected: missExpected, percent: pct(missDetected, missExpected), falsePositiveRequiredFields: missFalsePositive },
     evidenceMatch: { correct: evOk, total: evTotal, percent: pct(evOk, evTotal) },
-    ticketSubmission: { success: submitOk, total: submitTotal, percent: pct(submitOk, submitTotal) },
-    ragRefusalAccuracy: { correct: ragOk, total: ragTotal, percent: pct(ragOk, ragTotal) },
-    knowledgeGapRefusalRecall: { refused: gapOk, total: gapTotal, percent: pct(gapOk, gapTotal) }
+    ticketValidationPass: {
+      passed: submitOk, total: submitTotal, percent: pct(submitOk, submitTotal),
+      definition: '模拟补齐必填项并勾选确认后，getDraftStatus(draft).canSubmit === true 的比例；只验证提交前校验，不验证真实提交/退回/重提。'
+    },
+    qaDecisionAccuracy: {
+      correct: ragOk, total: ragTotal, percent: pct(ragOk, ragTotal),
+      definition: '全部样本的回答/拒答决策与预期一致的比例。'
+    },
+    knowledgeGapRefusalRecall: {
+      refused: gapOk, total: gapTotal, percent: pct(gapOk, gapTotal),
+      definition: '预期拒答（知识不足）样本中被正确拒答的比例。'
+    }
   },
   diagnostics: {
     decisionAccuracy: { correct: decisionOk, total: decisionTotal, percent: pct(decisionOk, decisionTotal) },
@@ -228,7 +250,7 @@ const summary = {
   categoryStats,
   failures,
   failureCount: failures.length,
-  scopeNote: '离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。'
+  scopeNote: '离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。工单提交校验通过率仅检查 canSubmit，不代表完整提交与退回重提闭环。'
 };
 fs.writeFileSync(outFile, JSON.stringify(summary, null, 2), 'utf8');
 console.log(JSON.stringify({ label, outFile, metrics: summary.metrics, diagnostics: summary.diagnostics, failureCount: failures.length }, null, 2));

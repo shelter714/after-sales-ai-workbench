@@ -1,0 +1,71 @@
+{
+  "captured_at": "2026-12-29 22:10:07",
+  "endpoint": "http://127.0.0.1:8001/api/ask",
+  "session_id": "S-INT-20261229-02",
+  "question": "你们支持上门维修吗？",
+  "response": {
+    "question": "你们支持上门维修吗？",
+    "refused": true,
+    "need_human": true,
+    "customer_reply": "抱歉，知识库目前没有关于上门维修的明确说明，无法确认是否支持。我帮您转接售后专员进一步确认，请稍等。",
+    "internal_basis": "知识库仅说明上门取件与寄修流程，未覆盖上门维修，按规则拒答并转人工。",
+    "citations": [],
+    "citation_ok": true,
+    "auto_citations": [],
+    "grounding_warnings": [],
+    "condition_warnings": [],
+    "missing_conditions": [],
+    "retrieval": [
+      {
+        "chunk_id": "KB-010-03",
+        "doc_id": "KB-010",
+        "title": "寄修与物流流程",
+        "section": "物流方式与运费",
+        "category": "维修与费用",
+        "score": 0.223
+      },
+      {
+        "chunk_id": "KB-003-05",
+        "doc_id": "KB-003",
+        "title": "退换货政策与操作流程",
+        "section": "客户操作步骤",
+        "category": "售后政策",
+        "score": 0.1511
+      },
+      {
+        "chunk_id": "KB-012-05",
+        "doc_id": "KB-012",
+        "title": "常见问题 FAQ",
+        "section": "可以插电话卡或使用 5G 吗",
+        "category": "常见问题",
+        "score": 0.1055
+      },
+      {
+        "chunk_id": "KB-010-04",
+        "doc_id": "KB-010",
+        "title": "寄修与物流流程",
+        "section": "检测与维修时效",
+        "category": "维修与费用",
+        "score": 0.0907
+      },
+      {
+        "chunk_id": "KB-009-04",
+        "doc_id": "KB-009",
+        "title": "保外维修价格表",
+        "section": "保外维修后的保修",
+        "category": "维修与费用",
+        "score": 0.0904
+      }
+    ],
+    "top_score": 0.223,
+    "reason": "llm",
+    "latency_ms": 154,
+    "attempts": 1,
+    "model": "deepseek-flash",
+    "citation_details": [],
+    "threshold": 0.05,
+    "query_id": "20261229-221005-a5efcb1e",
+    "_source": "live"
+  },
+  "ai_body_text": "知识不足 · 拒答\nRAG 真实接口\n已记录知识缺口\n知识库暂未收录该问题\n待回答问题：你们支持上门维修吗？\n抱歉，知识库目前没有关于上门维修的明确说明，无法确认是否支持。我帮您转接售后专员进一步确认，请稍等。\n内部依据：知识库仅说明上门取件与寄修流程，未覆盖上门维修，按规则拒答并转人工。\n复制拒答话术\n转人工\n手动建单（人工补全）\n拒答时引用区隐藏；该问题已自动写入知识缺口看板（同一会话同一问题只记一次），管理员可转成 FAQ。客服仍可手动建单，字段由人工补全。"
+}

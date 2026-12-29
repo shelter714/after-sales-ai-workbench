@@ -1,0 +1,23 @@
+{
+  "expected_response": {
+    "question": "你们支持上门维修吗？",
+    "refused": true,
+    "need_human": true,
+    "customer_reply": "抱歉，知识库目前没有关于上门维修的明确说明，无法确认是否支持。我帮您转接售后专员进一步确认，请稍等。",
+    "internal_basis": "知识库仅说明上门取件与寄修流程，未覆盖上门维修，按规则拒答并转人工。",
+    "citations": [],
+    "latency_ms": 154,
+    "top_score": 0.223
+  },
+  "workbench_dom_text": "知识不足 · 拒答\nRAG 真实接口\n已记录知识缺口\n知识库暂未收录该问题\n待回答问题：你们支持上门维修吗？\n抱歉，知识库目前没有关于上门维修的明确说明，无法确认是否支持。我帮您转接售后专员进一步确认，请稍等。\n内部依据：知识库仅说明上门取件与寄修流程，未覆盖上门维修，按规则拒答并转人工。\n复制拒答话术\n转人工\n手动建单（人工补全）\n拒答时引用区隐藏；该问题已自动写入知识缺口看板（同一会话同一问题只记一次），管理员可转成 FAQ。客服仍可手动建单，字段由人工补全。",
+  "checks": {
+    "mode_tag_live": true,
+    "refused_state_shown": true,
+    "customer_reply_exact": true,
+    "internal_basis_exact": true,
+    "gap_recorded": true,
+    "api_refused_true": true,
+    "api_need_human_true": true,
+    "api_citations_empty": true
+  }
+}

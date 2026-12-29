@@ -1,0 +1,105 @@
+{
+  "captured_at": "2026-12-29 22:10:04",
+  "url": "http://127.0.0.1:8001/api/ask",
+  "request": {
+    "question": "我的学伴 S6 学习机屏幕碎了，换屏多少钱？；买了大概半年吧，订单号我找一下，屏幕是孩子摔的。",
+    "top_k": 5
+  },
+  "http_status": 200,
+  "wall_ms": 159.5,
+  "response": {
+    "question": "我的学伴 S6 学习机屏幕碎了，换屏多少钱？；买了大概半年吧，订单号我找一下，屏幕是孩子摔的。",
+    "refused": false,
+    "need_human": true,
+    "customer_reply": "您好，学伴 S6 更换屏幕的保外维修参考价是 399 元，价格已包含配件费和人工费；屏幕碎裂属于人为损坏，不在免费保修范围内，最终以售后检测结论为准。请问方便提供一下购买时间和订单号吗？",
+    "internal_basis": "依据 KB-009-01 保外维修价格表（S6 换屏 399 元）与 KB-012-06 屏幕碎裂 FAQ；涉及保外费用，按规则标记 need_human=true，由客服人工确认后发送。",
+    "citations": [
+      "KB-009-01",
+      "KB-012-06"
+    ],
+    "citation_ok": true,
+    "auto_citations": [],
+    "grounding_warnings": [],
+    "condition_warnings": [],
+    "missing_conditions": [],
+    "retrieval": [
+      {
+        "chunk_id": "KB-009-01",
+        "doc_id": "KB-009",
+        "title": "保外维修价格表",
+        "section": "S6 维修参考价",
+        "category": "维修与费用",
+        "score": 0.468
+      },
+      {
+        "chunk_id": "KB-012-06",
+        "doc_id": "KB-012",
+        "title": "常见问题 FAQ",
+        "section": "屏幕碎了能只换屏幕吗",
+        "category": "常见问题",
+        "score": 0.4227
+      },
+      {
+        "chunk_id": "KB-009-02",
+        "doc_id": "KB-009",
+        "title": "保外维修价格表",
+        "section": "S5 与 S3 维修参考价",
+        "category": "维修与费用",
+        "score": 0.4204
+      },
+      {
+        "chunk_id": "KB-009-05",
+        "doc_id": "KB-009",
+        "title": "保外维修价格表",
+        "section": "价格说明与免责",
+        "category": "维修与费用",
+        "score": 0.243
+      },
+      {
+        "chunk_id": "KB-005-03",
+        "doc_id": "KB-005",
+        "title": "故障排查：屏幕显示与触控",
+        "section": "屏幕碎裂或漏液",
+        "category": "故障排查",
+        "score": 0.1999
+      }
+    ],
+    "top_score": 0.468,
+    "reason": "llm",
+    "latency_ms": 153,
+    "attempts": 1,
+    "model": "deepseek-flash",
+    "citation_details": [
+      {
+        "chunk_id": "KB-009-01",
+        "doc_id": "KB-009",
+        "title": "保外维修价格表",
+        "section": "S6 维修参考价",
+        "category": "维修与费用",
+        "version": "2026.1",
+        "effective_date": "2026-01-01",
+        "status": "active",
+        "source_type": "模拟资料",
+        "source_note": "虚构品牌「学伴」内部售后规范，仅用于作品集演示，不代表任何真实品牌",
+        "text": "保外维修价格表 / S6 维修参考价\n学伴 S6 保外维修参考价：更换屏幕 399 元，更换电池 129 元，更换主板 699 元，更换后壳 89 元。价格已包含配件费和人工费，不另收开机费。屏幕碎裂、进液、摔伤等保外情况按对应项目报价；同时损坏多个部件时，售后检测后合并报价。",
+        "score": 0.468
+      },
+      {
+        "chunk_id": "KB-012-06",
+        "doc_id": "KB-012",
+        "title": "常见问题 FAQ",
+        "section": "屏幕碎了能只换屏幕吗",
+        "category": "常见问题",
+        "version": "2026.1",
+        "effective_date": "2026-01-01",
+        "status": "active",
+        "source_type": "模拟资料",
+        "source_note": "虚构品牌「学伴」内部售后规范，仅用于作品集演示，不代表任何真实品牌",
+        "text": "常见问题 FAQ / 屏幕碎了能只换屏幕吗\n可以单独更换屏幕，具体价格见各机型维修参考价。S6 更换屏幕 399 元，S5 为 349 元，S3 为 269 元。屏幕碎裂属于人为损坏，不在免费保修范围。如果同时进液或主板损坏，需要检测后合并报价。",
+        "score": 0.4227
+      }
+    ],
+    "threshold": 0.05,
+    "query_id": "20261229-221004-420d5072"
+  }
+}

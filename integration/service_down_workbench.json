@@ -1,0 +1,9 @@
+{
+  "captured_at": "2026-12-29 22:10:11",
+  "endpoint_used": "http://127.0.0.1:8002",
+  "session_id": "S-INT-20261229-03",
+  "messages_before": 3,
+  "messages_after_error": 3,
+  "error_text": "RAG 接口失败\n无法连接 RAG 接口：Failed to fetch。请确认已启动独立 RAG 仓库服务并检查地址。\n当前模式：真实 RAG 接口（http://127.0.0.1:8002）。会话与消息不会丢失，可直接重试。\n待回答问题：我的学伴 S6 学习机屏幕碎了，换屏多少钱？；买了大概半年，屏幕是孩子摔的。\n重试检查会话",
+  "rag_error": "无法连接 RAG 接口：Failed to fetch。请确认已启动独立 RAG 仓库服务并检查地址。"
+}

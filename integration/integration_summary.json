@@ -1,0 +1,77 @@
+{
+  "captured_at": "2026-12-29 22:10:14",
+  "service": "独立 RAG 服务 /tmp/rag_repo（commit 6bc0984）FastAPI 127.0.0.1:8001",
+  "llm_boundary": "本机无 DEEPSEEK_API_KEY；/api/ask 的检索、后校验、HTTP 响应由真实 RAG 服务执行，LLM 返回由本地 DeepSeek 兼容占位 127.0.0.1:8010 提供，非真实 DeepSeek 模型生成。",
+  "health": {
+    "ok": true,
+    "name": "售后知识库 RAG 问答助手",
+    "kb": {
+      "document_count": 13,
+      "chunk_count": 68,
+      "categories": {
+        "售后政策": 16,
+        "故障排查": 27,
+        "维修与费用": 10,
+        "客服规范": 5,
+        "常见问题": 6,
+        "产品信息": 4
+      }
+    },
+    "api_key_configured": false,
+    "min_score": 0.05
+  },
+  "records": {
+    "screen_success": {
+      "match": {
+        "mode_tag_live": true,
+        "question_shown": true,
+        "customer_reply_exact": true,
+        "internal_basis_exact": true,
+        "citation_ids_shown": true,
+        "citation_texts_shown": true,
+        "need_human_tip": true,
+        "latency_shown": true,
+        "top_score_shown": true,
+        "citation_count_label": true,
+        "direct_replay_matches_workbench": true
+      },
+      "latency_ms": 155,
+      "ui_wait_ms": 205.6,
+      "direct_wall_ms": 159.5,
+      "top_score": 0.468,
+      "citations": [
+        "KB-009-01",
+        "KB-012-06"
+      ],
+      "need_human": true
+    },
+    "refused": {
+      "match": {
+        "mode_tag_live": true,
+        "refused_state_shown": true,
+        "customer_reply_exact": true,
+        "internal_basis_exact": true,
+        "gap_recorded": true,
+        "api_refused_true": true,
+        "api_need_human_true": true,
+        "api_citations_empty": true
+      },
+      "latency_ms": 154,
+      "refused": true,
+      "need_human": true
+    },
+    "retry": {
+      "checks": {
+        "session_id_preserved": true,
+        "messages_preserved": true,
+        "retry_success": true,
+        "reply_shown": true,
+        "need_human_tip": true
+      },
+      "latency_ms": 157
+    },
+    "console_errors": [
+      "console:error:Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    ]
+  }
+}
