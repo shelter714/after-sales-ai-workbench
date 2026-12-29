@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工作台 · 低保真原型 v0.4</title>
+<title>售后 AI 工单辅助工作台 · 低保真原型 v0.5</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -361,7 +361,10 @@
   }
   .field-row.missing { border-color: #c39a22; background: #fffaf0; }
   .field-row.low-conf { border-color: #b58a1b; background: #fffdf4; }
-  .low-conf-tip { color: #7a5700; font-size: 11px; margin-top: 4px; }
+  .field-row.conflict-row { border-color: #b06a2c; background: #fff6ec; }
+  .low-conf-tip, .status-tip { color: #7a5700; font-size: 11px; margin-top: 4px; }
+  .status-tip.ok { color: #355235; }
+  .status-tip.err { color: #8a2b2b; }
   .field-label-line {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-bottom: 5px;
@@ -372,6 +375,12 @@
     border: 1px dashed #999; color: #555; background: #fafafa;
   }
   .ai-badge.manual { border-style: solid; border-color: #b3b3b3; background: #efefef; }
+  .ai-badge.extracted { border-color: #8ea78e; color: #355235; background: #eff4ef; border-style: solid; }
+  .ai-badge.confirm { border-color: #c6a13b; color: #6b4e00; background: #fff6d8; border-style: solid; }
+  .ai-badge.missing { border-color: #c39a22; color: #7a5700; background: #fffaf0; border-style: solid; }
+  .ai-badge.conflict { border-color: #b06a2c; color: #7a3f12; background: #fff0df; border-style: solid; }
+  .confirm-box { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 11px; color: #6b4e00; }
+  .confirm-box input { margin-top: 2px; }
   .field-evidence {
     margin-top: 5px; font-size: 11px; color: #666;
     display: flex; justify-content: space-between; gap: 8px;
@@ -497,8 +506,8 @@
   <!-- ===== 顶栏 ===== -->
   <header class="topbar">
     <div class="logo-box">▦</div>
-    <div class="brand-name">售后 AI 工作台</div>
-    <span class="wire-badge">低保真原型 v0.4 · 灰阶线框 · 仅演示主流程</span>
+    <div class="brand-name">售后 AI 工单辅助工作台</div>
+    <span class="wire-badge">低保真原型 v0.5 · 工单生成与人工确认</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -535,15 +544,49 @@
 /* ============================================================
    状态与常量
 ============================================================ */
-const SAMPLE_MESSAGES = [
-  { sender: 'customer', text: '你好，我的学伴 S6 学习机屏幕碎了，换屏多少钱？', ts: '10:00:05' },
-  { sender: 'agent', text: '您好，请问设备购买多久了？还在保修期内吗？', ts: '10:00:20' },
-  { sender: 'customer', text: '买了大概半年吧，订单号我找一下，屏幕是孩子摔的。', ts: '10:00:35' },
-  { sender: 'agent', text: '好的，我先帮您看一下碎屏维修的政策。', ts: '10:00:48' }
-];
+const SAMPLE_SESSIONS = {
+  repair: {
+    key: 'repair', label: 'S6 碎屏维修（建议建单 · 缺订单号）', sessionId: 'S-20261223-001',
+    platform: '抖音', shop: '学伴旗舰店',
+    messages: [
+      { sender: 'customer', text: '你好，我的学伴 S6 学习机屏幕碎了，换屏多少钱？', ts: '10:00:05' },
+      { sender: 'agent', text: '您好，请问设备购买多久了？还在保修期内吗？', ts: '10:00:20' },
+      { sender: 'customer', text: '买了大概半年吧，订单号我找一下，屏幕是孩子摔的。', ts: '10:00:35' },
+      { sender: 'agent', text: '好的，我先帮您看一下碎屏维修的政策。', ts: '10:00:48' }
+    ]
+  },
+  refund: {
+    key: 'refund', label: 'S5 七天无理由退货（建议建单 · 信息较全）', sessionId: 'S-20261225-002',
+    platform: '淘宝', shop: '学伴专卖店',
+    messages: [
+      { sender: 'customer', text: '你好，我上周买的学伴 S5 学习机不太适合上网课，想申请退货。订单号是 DD202612200088。', ts: '14:10:03' },
+      { sender: 'agent', text: '好的，请问商品拆封了吗？配件还齐全吗？', ts: '14:10:18' },
+      { sender: 'customer', text: '只拆了包装试了一下，机器没坏，配件都在。12月21日签收的。', ts: '14:10:40' }
+    ]
+  },
+  exchange: {
+    key: 'exchange', label: 'S6 闪屏想换货（需确认 · 缺订单号）', sessionId: 'S-20261226-003',
+    platform: '京东', shop: '学伴官方店',
+    messages: [
+      { sender: 'customer', text: '我的学伴 S6 买了两个月，屏幕有点闪，可能想换货，订单号还没找到。', ts: '09:22:10' },
+      { sender: 'agent', text: '好的，您先别着急，我先帮您看一下换货需要满足哪些条件。', ts: '09:22:28' }
+    ]
+  },
+  consult: {
+    key: 'consult', label: 'S6 保修期咨询（无需建单）', sessionId: 'S-20261227-004',
+    platform: '抖音', shop: '学伴旗舰店',
+    messages: [
+      { sender: 'customer', text: '请问学伴 S6 的保修期是多久？原装手写笔保修多久？', ts: '11:05:12' },
+      { sender: 'agent', text: '您好，S6 主机自签收之日起保修 1 年，原装手写笔保修 6 个月。', ts: '11:05:30' },
+      { sender: 'customer', text: '好的，谢谢，暂时没有其他问题。', ts: '11:05:45' }
+    ]
+  }
+};
+const SAMPLE_MESSAGES = SAMPLE_SESSIONS.repair.messages;
 
 const SCRIPT_TEXT = '您好，学伴 S6 屏幕碎裂属于人为损坏，不在免费保修范围内。屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。请问您的设备购买时间大概是什么时候？订单号方便提供一下吗？我这边帮您登记售后维修工单。';
 const REFUSED_TEXT = '抱歉，这个问题我这边暂时没有查到对应的售后政策，为确保准确，我先帮您转接售后专员进一步确认，请稍等。';
+const REFUSED_BASIS_TEXT = '未检索到可引用的售后政策原文，已停止生成确定性结论，并记录到知识缺口看板。';
 
 const ROLES = {
   agent: { label: '一线客服 · 小林', short: '林', home: '/workbench' },
@@ -567,30 +610,34 @@ const NAV = [
 function defaultTemplates() {
   return [
     {
-      id: 'tpl-repair', name: '售后维修工单', desc: '学习机硬件故障、碎屏、无法开机等维修场景', isDefault: true,
+      id: 'tpl-repair', name: '维修工单', desc: '学习机硬件故障、碎屏、无法开机等维修场景', isDefault: true,
       fields: [
         { label: '机型', type: '文本', required: true, source: '会话抽取' },
-        { label: '故障类型', type: '下拉', required: true, source: '会话抽取' },
-        { label: '购买时间', type: '文本', required: true, source: '人工确认' },
-        { label: '是否保内', type: '下拉', required: true, source: '会话抽取' },
-        { label: '订单号', type: '文本', required: true, source: '人工确认' },
-        { label: '处理方案', type: '多行文本', required: true, source: 'AI 建议' }
+        { label: '故障现象', type: '文本', required: true, source: '会话抽取' },
+        { label: '购买时间', type: '文本', required: true, source: '会话抽取' },
+        { label: '订单号', type: '文本', required: true, source: '会话抽取' },
+        { label: '保修状态', type: '下拉', required: true, source: '人工确认', options: ['待核实', '是', '否'] },
+        { label: '处理建议', type: '多行文本', required: true, source: 'AI 建议' }
       ]
     },
     {
-      id: 'tpl-refund', name: '退货退款工单', desc: '七天无理由、质量问题退货场景', isDefault: false,
+      id: 'tpl-refund', name: '退货工单', desc: '七天无理由、质量问题退货场景', isDefault: false,
       fields: [
-        { label: '订单号', type: '文本', required: true, source: '人工确认' },
-        { label: '退款原因', type: '下拉', required: true, source: '会话抽取' },
-        { label: '是否已寄回', type: '下拉', required: true, source: '人工确认' }
+        { label: '商品', type: '文本', required: true, source: '会话抽取' },
+        { label: '订单号', type: '文本', required: true, source: '会话抽取' },
+        { label: '签收时间', type: '文本', required: true, source: '会话抽取' },
+        { label: '退货原因', type: '文本', required: true, source: '会话抽取' },
+        { label: '商品状态', type: '文本', required: true, source: '会话抽取' }
       ]
     },
     {
-      id: 'tpl-exchange', name: '换货工单', desc: '到货破损、发错货、质量问题换货场景', isDefault: false,
+      id: 'tpl-exchange', name: '换货工单', desc: '质量问题、到货破损、发错货换货场景', isDefault: false,
       fields: [
-        { label: '订单号', type: '文本', required: true, source: '人工确认' },
-        { label: '换货原因', type: '下拉', required: true, source: '会话抽取' },
-        { label: '寄回地址', type: '多行文本', required: false, source: '人工确认' }
+        { label: '商品', type: '文本', required: true, source: '会话抽取' },
+        { label: '订单号', type: '文本', required: true, source: '会话抽取' },
+        { label: '换货原因', type: '文本', required: true, source: '会话抽取' },
+        { label: '故障情况', type: '文本', required: true, source: '会话抽取' },
+        { label: '换货诉求', type: '文本', required: true, source: '人工确认' }
       ]
     }
   ];
@@ -609,6 +656,17 @@ const state = {
   ticketDraft: null,
   drawerOpen: false,
   lastTicket: null,
+  selectedScenario: 'repair',
+  currentSessionId: 'S-20261223-001',
+  currentSessionMeta: { platform: '抖音', shop: '学伴旗舰店', agent: '小林' },
+  sessionStartedAt: null,
+  generatedScript: SCRIPT_TEXT,
+  generatedBasis: null,
+  currentSuggestionId: '',
+  transferMarked: false,
+  lastDecision: null,
+  draftContext: null,
+  events: [],
   ticketFilters: { status: '', template: '', shop: '', agent: '', keyword: '' },
   selectedQa: 'S-20261224-001',
   qaDraft: { accuracy: 0, basis: 0, ticket: 0, transfer: '' },
@@ -619,29 +677,29 @@ const state = {
   ],
   tickets: [
     {
-      id: 'TK-20261224-001', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', sessionId: 'S-20261223-001', slaOverdue: true, summary: '学伴 S6 · 屏幕碎裂', modified: true,
-      fields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '2026-06-18', '是否保内': '否', '订单号': 'DD202606180031', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
-      aiFields: { '机型': '学伴 S6', '故障类型': '屏幕碎裂', '购买时间': '', '是否保内': '否', '订单号': '', '处理方案': '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。' },
+      id: 'TK-20261224-001', template: '维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-24 09:40', status: '待处理', sessionId: 'S-20261223-001', slaOverdue: true, summary: '学伴 S6 · 屏幕碎裂', modified: true,
+      fields: { '机型': '学伴 S6', '故障现象': '屏幕碎裂', '购买时间': '2026-06-18', '订单号': 'DD202606180031', '保修状态': '否', '处理建议': '保外更换屏幕，参考价 399 元（含人工费），最终以售后检测结论为准。' },
+      aiFields: { '机型': '学伴 S6', '故障现象': '屏幕碎裂', '购买时间': '', '订单号': '', '保修状态': '待核实', '处理建议': '保外更换屏幕，参考价 399 元（含人工费），最终以售后检测结论为准。' },
       history: [
-        { time: '12-24 09:40', actor: '客服 小林', action: '提交工单', note: 'AI 草稿有 2 个字段待补充，客服补全购买时间与订单号后提交' },
+        { time: '12-24 09:40', actor: '客服 小林', action: '提交工单', note: 'AI 草稿有 2 个字段待补充，客服核对保修状态并补全购买时间与订单号后提交' },
         { time: '12-24 09:41', actor: '系统', action: '进入待处理', note: '' }
       ]
     },
     {
-      id: 'TK-20261223-008', template: '售后维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', sessionId: 'S-20261222-014', slaOverdue: true, summary: '学伴 S6 · 无法开机', modified: false,
-      fields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
-      aiFields: { '机型': '学伴 S6', '故障类型': '无法开机', '购买时间': '2026-03-02', '是否保内': '是', '订单号': 'DD202603020108', '处理方案': '保内检修，寄回检测中心检测。' },
+      id: 'TK-20261223-008', template: '维修工单', shop: '学伴专卖店', agent: '小周', time: '12-23 16:10', status: '处理中', sessionId: 'S-20261222-014', slaOverdue: true, summary: '学伴 S6 · 无法开机', modified: false,
+      fields: { '机型': '学伴 S6', '故障现象': '无法开机', '购买时间': '2026-03-02', '订单号': 'DD202603020108', '保修状态': '是', '处理建议': '保内检修，寄回检测中心检测。' },
+      aiFields: { '机型': '学伴 S6', '故障现象': '无法开机', '购买时间': '2026-03-02', '订单号': 'DD202603020108', '保修状态': '是', '处理建议': '保内检修，寄回检测中心检测。' },
       history: [
         { time: '12-23 16:10', actor: '客服 小周', action: '提交工单', note: '直接采纳 AI 草稿' },
         { time: '12-23 16:15', actor: '主管 陈主管', action: '状态改为处理中', note: '' }
       ]
     },
     {
-      id: 'TK-20261223-005', template: '售后维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', sessionId: 'S-20261223-009', slaOverdue: false, summary: '学伴 S5 · 电池异常', modified: true,
-      fields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '否', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
-      aiFields: { '机型': '学伴 S5', '故障类型': '电池异常', '购买时间': '2025-11-20', '是否保内': '待核实', '订单号': 'DD202511200077', '处理方案': '保外更换电池，参考价 199 元。' },
+      id: 'TK-20261223-005', template: '维修工单', shop: '学伴旗舰店', agent: '小林', time: '12-23 11:25', status: '已完成', sessionId: 'S-20261223-009', slaOverdue: false, summary: '学伴 S5 · 电池异常', modified: true,
+      fields: { '机型': '学伴 S5', '故障现象': '电池异常', '购买时间': '2025-11-20', '订单号': 'DD202511200077', '保修状态': '否', '处理建议': '保外更换电池，参考价 199 元。' },
+      aiFields: { '机型': '学伴 S5', '故障现象': '电池异常', '购买时间': '2025-11-20', '订单号': 'DD202511200077', '保修状态': '待核实', '处理建议': '保外更换电池，参考价 199 元。' },
       history: [
-        { time: '12-23 11:25', actor: '客服 小林', action: '提交工单', note: '将“是否保内”由待核实改为否' },
+        { time: '12-23 11:25', actor: '客服 小林', action: '提交工单', note: '将“保修状态”由待核实改为否' },
         { time: '12-23 11:40', actor: '主管 陈主管', action: '状态改为已完成', note: '' }
       ]
     }
@@ -704,6 +762,453 @@ function nowTime() {
   var hh = String(d.getHours()).padStart(2, '0');
   var mm = String(d.getMinutes()).padStart(2, '0');
   return hh + ':' + mm;
+}
+function nowStamp() {
+  var d = new Date();
+  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + nowTime();
+}
+function logEvent(type, payload) {
+  state.events = state.events || [];
+  var evt = Object.assign({ type: type, ts: new Date().toISOString(), displayTime: nowStamp() }, payload || {});
+  state.events.push(evt);
+  return evt;
+}
+function getCustomerText(messages) {
+  return (messages || []).filter(function (m) { return m.sender === 'customer'; }).map(function (m) { return m.text || ''; }).join('\n');
+}
+function findMsgIdx(messages, regex) {
+  for (var i = 0; i < (messages || []).length; i++) {
+    if (messages[i].sender !== 'customer') continue;
+    regex.lastIndex = 0;
+    if (regex.test(messages[i].text || '')) return i;
+  }
+  return null;
+}
+function msgEvidence(idx, text) {
+  var t = String(text || '');
+  if (t.length > 24) t = t.slice(0, 24) + '…';
+  return '会话第 ' + (idx + 1) + ' 条 · 客户：' + t;
+}
+function detectFaultFromText(text) {
+  var t = String(text || '').replace(/没坏|没有坏|未损坏|没问题|完好/g, '');
+  if (/(摔碎|摔坏|碎了|碎裂|碎屏|屏幕裂|屏裂)/.test(t)) return '屏幕碎裂';
+  if (/(闪屏|屏幕.{0,4}闪|有点闪)/.test(t)) return '屏幕闪屏';
+  if (/(花屏|亮线)/.test(t)) return '屏幕花屏/亮线';
+  if (/(黑屏)/.test(t)) return '黑屏';
+  if (/(开不了机|无法开机|开不了)/.test(t)) return '无法开机';
+  if (/(充不进|充不了电|充电异常)/.test(t)) return '充电异常';
+  if (/(电池.{0,6}(不耐用|掉电|异常|鼓包)|鼓包)/.test(t)) return '电池异常';
+  if (/(进水|进液|受潮)/.test(t)) return '进液/进水';
+  if (/(死机|卡死)/.test(t)) return '死机';
+  if (/(坏了|故障)/.test(t)) return '设备故障（待细问）';
+  return '';
+}
+function normalizeDuration(raw) {
+  raw = String(raw || '').replace(/\s+/g, '');
+  if (raw.indexOf('半年') !== -1) return '约半年';
+  if (raw === '一年' || raw === '1年') return '约1年';
+  var m = raw.match(/(\d+)\s*(个)?月/);
+  if (m) return '约' + m[1] + '个月';
+  var y = raw.match(/(\d+)\s*年/);
+  if (y) return '约' + y[1] + '年';
+  return raw || '';
+}
+function extractDraftContext(messages) {
+  var customer = [];
+  (messages || []).forEach(function (m, idx) {
+    if (m.sender === 'customer') customer.push({ text: m.text || '', idx: idx });
+  });
+  var full = customer.map(function (m) { return m.text; }).join('\n');
+
+  function collect(regex) {
+    var found = [];
+    customer.forEach(function (m) {
+      regex.lastIndex = 0;
+      var match;
+      while ((match = regex.exec(m.text)) !== null) {
+        var val = match[1] || match[2] || match[0];
+        if (val) found.push({ value: val.trim(), idx: m.idx, text: m.text });
+        if (regex.lastIndex === match.index) regex.lastIndex++;
+      }
+    });
+    return found;
+  }
+  function uniqueBy(arr) {
+    var seen = [];
+    return arr.filter(function (x) {
+      var k = String(x.value).toLowerCase();
+      if (seen.indexOf(k) !== -1) return false;
+      seen.push(k);
+      return true;
+    });
+  }
+
+  // 机型 / 商品
+  var modelMatches = collect(/学伴\s*(S[356])/gi);
+  if (!modelMatches.length) modelMatches = collect(/(?:^|[^A-Za-z0-9])(S[356])(?:[^A-Za-z0-9]|$)/gi);
+  var modelValues = uniqueBy(modelMatches.map(function (x) { return { value: x.value.toUpperCase(), idx: x.idx, text: x.text }; }));
+  var modelLast = modelMatches.length ? modelMatches[modelMatches.length - 1] : null;
+  var model = {
+    value: modelLast ? ('学伴 ' + modelLast.value.toUpperCase()) : '',
+    idx: modelLast ? modelLast.idx : null,
+    conflict: modelValues.length > 1,
+    conflictNote: modelValues.length > 1 ? '会话中出现多个机型：' + modelValues.map(function (x) { return '学伴 ' + x.value; }).join('、') + '，已采用最新提及值，请人工确认。' : '',
+    evidence: modelLast ? msgEvidence(modelLast.idx, modelLast.text) : '会话中未提及'
+  };
+
+  // 订单号（只接受完整编号，未找到时保留“稍后提供”的线索）
+  var orderMatches = collect(/(?:订单号|订单编号|订单)[^A-Za-z0-9]{0,6}([A-Za-z0-9]{8,})/g);
+  if (!orderMatches.length) orderMatches = collect(/\b(DD\d{8,})\b/g);
+  var orderValues = uniqueBy(orderMatches);
+  var orderLast = orderMatches.length ? orderMatches[orderMatches.length - 1] : null;
+  var orderMentionIdx = findMsgIdx(messages, /订单号|订单编号/);
+  var order = {
+    value: orderLast ? orderLast.value.toUpperCase() : '',
+    idx: orderLast ? orderLast.idx : orderMentionIdx,
+    conflict: orderValues.length > 1,
+    conflictNote: orderValues.length > 1 ? '会话中出现多个订单号：' + orderValues.map(function (x) { return x.value; }).join('、') + '，已采用最新值，请人工确认。' : '',
+    missingNote: (!orderLast && orderMentionIdx != null) ? '客户提到订单号但尚未提供完整编号' : '',
+    evidence: orderLast ? msgEvidence(orderLast.idx, orderLast.text) : (orderMentionIdx != null ? msgEvidence(orderMentionIdx, messages[orderMentionIdx].text) : '会话中未提及')
+  };
+
+  // 购买时间（明确日期优先；口语时长标为待核实）
+  var purchase = { value: '', idx: null, needsConfirm: false, evidence: '会话中未提及', note: '' };
+  customer.forEach(function (m) {
+    var dateMatch = m.text.match(/(\d{4}\s*[年\-\/.]\s*\d{1,2}\s*[月\-\/.]\s*\d{1,2}\s*日?)/);
+    if (dateMatch) {
+      purchase = { value: dateMatch[1].replace(/\s+/g, ''), idx: m.idx, needsConfirm: false, evidence: msgEvidence(m.idx, m.text) };
+    }
+  });
+  if (!purchase.value) {
+    customer.forEach(function (m) {
+      var rel = m.text.match(/(?:买了|购买|购入|用了|买来)(?:大概|大约|差不多|快|将近)?\s*(半年|一年|几个月|\d+\s*个?\s*月|\d+\s*年)/);
+      if (rel) {
+        purchase = { value: '客户自述' + normalizeDuration(rel[1]) + '（待核实具体日期）', idx: m.idx, needsConfirm: true, evidence: msgEvidence(m.idx, m.text), note: '客户只说了大致时长，需核对订单签收日期' };
+      }
+    });
+  }
+
+  // 签收时间
+  var signDate = { value: '', idx: null, needsConfirm: false, evidence: '会话中未提及' };
+  customer.forEach(function (m) {
+    var m1 = m.text.match(/签收(?:时间|日期)?[是为：:\s]*(\d{4}\s*[年\-\/.]\s*\d{1,2}\s*[月\-\/.]\s*\d{1,2}\s*日?|\d{1,2}\s*月\s*\d{1,2}\s*日)/);
+    var m2 = m.text.match(/(\d{4}\s*[年\-\/.]\s*\d{1,2}\s*[月\-\/.]\s*\d{1,2}\s*日?|\d{1,2}\s*月\s*\d{1,2}\s*日)\s*签收/);
+    var dm = m1 || m2;
+    if (dm) {
+      signDate = { value: dm[1].replace(/\s+/g, ''), idx: m.idx, needsConfirm: false, evidence: msgEvidence(m.idx, m.text) };
+    }
+  });
+  if (!signDate.value) {
+    customer.forEach(function (m) {
+      var rel = m.text.match(/签收.{0,4}(\d+)\s*天/);
+      if (rel) {
+        signDate = { value: '签收约' + rel[1] + '天（客户自述）', idx: m.idx, needsConfirm: true, evidence: msgEvidence(m.idx, m.text) };
+      }
+    });
+  }
+
+  // 故障现象（最新有效陈述；如出现多个不同故障则标记冲突）
+  var faultItems = [];
+  customer.forEach(function (m) {
+    var label = detectFaultFromText(m.text);
+    if (label) faultItems.push({ value: label, idx: m.idx, text: m.text });
+  });
+  var faultUniq = uniqueBy(faultItems);
+  var faultLast = faultItems.length ? faultItems[faultItems.length - 1] : null;
+  var fault = {
+    value: faultLast ? faultLast.value : '',
+    idx: faultLast ? faultLast.idx : null,
+    conflict: faultUniq.length > 1,
+    conflictNote: faultUniq.length > 1 ? '会话中出现多个故障描述：' + faultUniq.map(function (x) { return x.value; }).join('、') + '，已采用最新描述，请人工确认。' : '',
+    evidence: faultLast ? msgEvidence(faultLast.idx, faultLast.text) : '会话中未提及'
+  };
+
+  var cleanForReason = full.replace(/没坏|没有坏|完好|配件都在|配件齐全/g, ' ');
+  var returnReason = '';
+  if (/(发错|错货)/.test(full)) returnReason = '发错货';
+  else if (/(质量|故障|碎了|摔|破损|不能用|无法开机|黑屏|闪屏)/.test(cleanForReason)) returnReason = '质量问题（客户自述）';
+  else if (/(不喜欢|不合适|不想要|不太适合|不适合|用不上|上网课)/.test(full)) returnReason = '不想要/不适用（客户自述，七天无理由诉求）';
+  var returnReasonMeta = {
+    value: returnReason, idx: findMsgIdx(messages, /退货|退款|退掉|不喜欢|不合适|不适合|用不上|发错|破损/),
+    evidence: returnReason ? '客户自述退货原因，待核对订单与商品状态' : '会话中未提及'
+  };
+
+  var productStatus = '';
+  if (/(没拆|未拆封|还没拆)/.test(full)) productStatus = '未拆封';
+  else if (/(只拆了包装|拆了包装|拆封)/.test(full)) {
+    productStatus = /(没坏|完好|配件都在|配件齐全)/.test(full) ? '已拆封，外观完好、配件齐全（客户自述）' : '已拆封（客户自述）';
+  } else if (/(用过|使用了|用了一段时间)/.test(full)) productStatus = '已使用（客户自述）';
+  var productStatusMeta = {
+    value: productStatus, idx: findMsgIdx(messages, /拆封|拆了|包装|没拆|用过|使用了/),
+    needsConfirm: !!productStatus, evidence: productStatus ? '客户自述商品状态，需客服核对实物' : '会话中未提及'
+  };
+
+  var exchangeReason = fault.value ? ('质量问题：' + fault.value + '（客户自述）') : (returnReason || '');
+  var exchangeReasonMeta = {
+    value: exchangeReason,
+    idx: fault.idx != null ? fault.idx : findMsgIdx(messages, /换货|换新|换一台/),
+    evidence: exchangeReason ? '客户自述换货原因，待确认是否符合换货条件' : '会话中未提及'
+  };
+  var exchangeRequestMeta = {
+    value: /换新机|换一台新的|换个新的/.test(full) ? '更换同型号新机（待确认）' : (/换货|换新|换一台|换机/.test(full) ? '更换同型号商品（待确认）' : ''),
+    idx: findMsgIdx(messages, /换货|换新|换一台|换机/),
+    needsConfirm: true, evidence: '客户表达换货意向，具体诉求需客服确认'
+  };
+
+  return {
+    model: model, order: order, purchase: purchase, signDate: signDate, fault: fault,
+    returnReason: returnReasonMeta, productStatus: productStatusMeta,
+    exchangeReason: exchangeReasonMeta, exchangeRequest: exchangeRequestMeta,
+    customerText: full
+  };
+}
+function makeDecision(decision, templateId, title, reason, evidenceIdx) {
+  return { decision: decision, templateId: templateId, title: title, reason: reason, evidenceIdx: evidenceIdx == null ? null : evidenceIdx };
+}
+function decideTicket(messages, ctx) {
+  ctx = ctx || extractDraftContext(messages);
+  var text = getCustomerText(messages);
+  var hasReturn = /退货|退款|退掉/.test(text);
+  var hasExchange = /换货|换新|换一台|换机/.test(text);
+  var hasFault = !!ctx.fault.value;
+  var thanksOnly = /谢谢|没有其他问题|暂时没有/.test(text) && !hasFault && !hasReturn && !hasExchange;
+  var policyOnly = /保修期|保修多久|保修多长时间|怎么保养|支持.*吗/.test(text) && !hasFault && !hasReturn && !hasExchange;
+  if (policyOnly || thanksOnly) {
+    return makeDecision('none', '', '无需建单', '客户仅在咨询售后政策/确认信息，未提出故障处理、退货或换货诉求，可直接用话术结束会话。', findMsgIdx(messages, /保修期|保修多久|谢谢|暂无|没有其他问题/));
+  }
+  if (hasReturn) {
+    var returnExplicit = /(我要退|申请退|帮我退|确定退|要退|退款吧|退货吧|打算退|想退|退掉)/.test(text);
+    var returnHesitate = /(可能想退|考虑.*退|能不能退|可以退吗|想了解一下退)/.test(text);
+    if (returnExplicit && !returnHesitate) {
+      return makeDecision('ticket', 'tpl-refund', '建议建单 · 退货工单', '客户明确提出退货诉求，推荐生成退货工单草稿。', findMsgIdx(messages, /退货|退款|退掉/));
+    }
+    return makeDecision('confirm', 'tpl-refund', '需确认是否建单 · 退货', '客户有退货意向，但诉求还不够明确，先确认客户是否确定退货。', findMsgIdx(messages, /退货|退款|退掉/));
+  }
+  if (hasExchange) {
+    var exchangeExplicit = /(我要换|申请换|帮我换|确定换|要换|换货吧|打算换|想换)/.test(text);
+    var exchangeHesitate = /(可能想换|考虑.*换|能不能换|可以换吗|想了解一下换)/.test(text);
+    if (exchangeExplicit && !exchangeHesitate) {
+      return makeDecision('ticket', 'tpl-exchange', '建议建单 · 换货工单', '客户明确提出换货诉求，推荐生成换货工单草稿。', findMsgIdx(messages, /换货|换新|换一台|换机/));
+    }
+    return makeDecision('confirm', 'tpl-exchange', '需确认是否建单 · 换货', '客户提到“可能想换货”，需客服确认诉求后再决定是否建单。', findMsgIdx(messages, /换货|换新|换一台|换机/));
+  }
+  if (hasFault) {
+    var orderFollow = /订单号.{0,8}(发|找|给|补)|一会儿发|稍后发/.test(text);
+    var repairDemand = /(寄修|申请维修|帮我修|登记.*维修|安排维修|修一下|要修)/.test(text);
+    var priceOnly = /多少钱|怎么修|能修吗|可以修吗|怎么办|能换吗/.test(text);
+    if (orderFollow || repairDemand) {
+      return makeDecision('ticket', 'tpl-repair', '建议建单 · 维修工单', '客户描述了故障并提供了订单号跟进线索，推荐生成维修工单草稿。', findMsgIdx(messages, /碎了|摔|故障|黑屏|闪|充不进|开不了/));
+    }
+    if (priceOnly) {
+      return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了故障并在询价，但尚未明确是否维修，先确认客户诉求。', findMsgIdx(messages, /多少钱|怎么修|能修吗|怎么办/));
+    }
+    return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了故障，但未明确维修诉求，需客服确认后再建单。', ctx.fault.idx);
+  }
+  return makeDecision('confirm', 'tpl-repair', '需确认是否建单', '未识别到明确的故障或退换货诉求，需客服人工确认。', 0);
+}
+function getTemplateById(id) {
+  return state.templates.find(function (t) { return t.id === id; }) || state.templates[0];
+}
+function policySuggestion(ctx, templateId) {
+  if (templateId === 'tpl-refund') {
+    return {
+      text: '签收 7 天内且商品完好、配件齐全、不影响二次销售的，可按七天无理由申请退货；是否符合以平台审核结果为准。',
+      evidence: '政策依据（模拟）：KB-003 退换货政策 · 七天无理由条件'
+    };
+  }
+  if (templateId === 'tpl-exchange') {
+    return {
+      text: '签收 15 天内出现非人为性能故障，经售后检测确认后可申请换货；是否符合以检测结论和换货审核结果为准。',
+      evidence: '政策依据（模拟）：KB-003 退换货政策 · 质量问题换货条件'
+    };
+  }
+  if (ctx.fault.value === '屏幕碎裂') {
+    return {
+      text: '客户自述屏幕碎裂，疑似人为损坏，建议按保外维修流程处理；屏幕更换参考价 399 元（含人工费），最终以售后检测结论为准。',
+      evidence: '政策依据（模拟）：KB-004-01 维修价格表 / KB-002-04 保内保外判定'
+    };
+  }
+  return {
+    text: '先核实购买时间、订单与故障情况，按售后检测流程处理；是否保内、是否收费以售后检测结论为准。',
+    evidence: '政策依据（模拟）：KB-002-04 保内保外判定 / KB-001 售后总则'
+  };
+}
+function buildTicketDraft(templateId, ctx, decision) {
+  var tpl = getTemplateById(templateId);
+  var policy = policySuggestion(ctx, tpl.id);
+  var fields = tpl.fields.map(function (def, i) {
+    var meta = { value: '', idx: null, needsConfirm: false, conflict: false, conflictNote: '', evidence: '会话中未提及', evidenceType: '', missingNote: '', ai: false };
+    if (def.label === '机型' || def.label === '商品') {
+      meta.value = ctx.model.value || (/学习机/.test(ctx.customerText) ? '学习机（型号待确认）' : '');
+      meta.idx = ctx.model.idx;
+      meta.conflict = ctx.model.conflict;
+      meta.conflictNote = ctx.model.conflictNote;
+      meta.evidence = ctx.model.evidence;
+      meta.evidenceType = ctx.model.idx != null ? '会话原文' : '';
+      meta.needsConfirm = !ctx.model.value && !!meta.value;
+      meta.ai = !!meta.value;
+    } else if (def.label === '故障现象' || def.label === '故障情况') {
+      meta.value = ctx.fault.value;
+      meta.idx = ctx.fault.idx;
+      meta.conflict = ctx.fault.conflict;
+      meta.conflictNote = ctx.fault.conflictNote;
+      meta.evidence = ctx.fault.evidence;
+      meta.evidenceType = ctx.fault.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '购买时间') {
+      meta.value = ctx.purchase.value;
+      meta.idx = ctx.purchase.idx;
+      meta.needsConfirm = !!ctx.purchase.needsConfirm;
+      meta.evidence = ctx.purchase.evidence;
+      meta.evidenceType = ctx.purchase.idx != null ? '会话原文' : '';
+      meta.note = ctx.purchase.note || '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '订单号') {
+      meta.value = ctx.order.value;
+      meta.idx = ctx.order.idx;
+      meta.conflict = ctx.order.conflict;
+      meta.conflictNote = ctx.order.conflictNote;
+      meta.missingNote = ctx.order.missingNote;
+      meta.evidence = ctx.order.evidence;
+      meta.evidenceType = ctx.order.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '保修状态') {
+      meta.value = '待核实';
+      meta.idx = ctx.fault.idx;
+      meta.evidence = '客户描述不能替代购买记录和检测结论；需核对订单签收日期与检测结果';
+      meta.needsConfirm = true;
+      meta.ai = false;
+    } else if (def.label === '处理建议') {
+      meta.value = policy.text;
+      meta.evidence = policy.evidence;
+      meta.evidenceType = '政策依据';
+      meta.needsConfirm = true;
+      meta.ai = true;
+    } else if (def.label === '签收时间') {
+      meta.value = ctx.signDate.value;
+      meta.idx = ctx.signDate.idx;
+      meta.needsConfirm = !!ctx.signDate.needsConfirm;
+      meta.evidence = ctx.signDate.evidence;
+      meta.evidenceType = ctx.signDate.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '退货原因') {
+      meta.value = ctx.returnReason.value;
+      meta.idx = ctx.returnReason.idx;
+      meta.evidence = ctx.returnReason.evidence;
+      meta.evidenceType = ctx.returnReason.idx != null ? '会话原文' : '';
+      meta.needsConfirm = !!meta.value;
+      meta.ai = !!meta.value;
+    } else if (def.label === '商品状态') {
+      meta.value = ctx.productStatus.value;
+      meta.idx = ctx.productStatus.idx;
+      meta.needsConfirm = !!ctx.productStatus.needsConfirm;
+      meta.evidence = ctx.productStatus.evidence;
+      meta.evidenceType = ctx.productStatus.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '换货原因') {
+      meta.value = ctx.exchangeReason.value;
+      meta.idx = ctx.exchangeReason.idx;
+      meta.needsConfirm = !!meta.value;
+      meta.evidence = ctx.exchangeReason.evidence;
+      meta.evidenceType = ctx.exchangeReason.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    } else if (def.label === '换货诉求') {
+      meta.value = ctx.exchangeRequest.value;
+      meta.idx = ctx.exchangeRequest.idx;
+      meta.needsConfirm = !!ctx.exchangeRequest.needsConfirm;
+      meta.evidence = ctx.exchangeRequest.evidence;
+      meta.evidenceType = ctx.exchangeRequest.idx != null ? '会话原文' : '';
+      meta.ai = !!meta.value;
+    }
+    var type = def.type === '下拉' ? 'select' : (def.type === '多行文本' ? 'textarea' : 'text');
+    var opts = def.options || (def.label === '保修状态' ? ['待核实', '是', '否'] : []);
+    if (type === 'select' && opts.indexOf(meta.value) === -1) opts = [meta.value || '待核实'].concat(opts);
+    return {
+      key: 'field-' + i, label: def.label, type: type, options: opts, required: !!def.required,
+      value: meta.value || '', original: meta.value || '', ai: !!meta.ai,
+      modified: false, confirmed: false, needsConfirm: !!meta.needsConfirm,
+      conflict: !!meta.conflict, conflictNote: meta.conflictNote || '',
+      evidence: meta.evidence || '会话中未提及', evidenceIdx: meta.idx != null ? meta.idx : null,
+      evidenceType: meta.evidenceType || (meta.idx != null ? '会话原文' : ''), missingNote: meta.missingNote || ''
+    };
+  });
+  return {
+    templateId: tpl.id, templateName: tpl.name, fields: fields,
+    duplicateConfirmed: false, decision: decision, decisionConfirmed: decision.decision !== 'confirm'
+  };
+}
+function isFieldMissing(f) {
+  return !!(f && f.required && !String(f.value == null ? '' : f.value).trim());
+}
+function fieldStatus(f) {
+  if (f.modified) return { code: 'manual', label: '人工修改' };
+  if (isFieldMissing(f)) return { code: 'missing', label: '待补充' };
+  if (f.conflict) return { code: 'conflict', label: '存在冲突' };
+  if (f.needsConfirm && !f.confirmed) return { code: 'confirm', label: '需人工确认' };
+  if (f.confirmed) return { code: 'extracted', label: '已确认' };
+  if (f.ai) return { code: 'extracted', label: '已提取' };
+  return { code: 'manual', label: '需人工填写' };
+}
+function buildScriptBundle(messages, ctx, decision) {
+  var text = getCustomerText(messages);
+  if (decision && decision.templateId === 'tpl-refund') {
+    return {
+      script: '您好，理解您想退货的需求。签收 7 天内且商品完好、配件齐全、不影响二次销售的，可按七天无理由申请退货；是否符合以平台审核结果为准。请问商品是否已拆封、配件是否齐全？订单号方便发我核对一下。',
+      basis: {
+        condition: '七天无理由退货 / 商品完好 / 配件齐全 / 签收期限内',
+        refs: [
+          { code: 'KB-003-01', source: '《学伴退换货政策 v3.2》§3.1', text: '自签收之日起 7 天内，商品及配件、赠品包装完整、外观无划痕且不影响二次销售的，可申请七天无理由退货。' },
+          { code: 'KB-001-03', source: '《学伴售后服务总则 v3.2》§1.3', text: '退换货是否符合条件以平台售后审核结果为准，客服不得在审核前承诺必然通过。' }
+        ]
+      }
+    };
+  }
+  if (decision && decision.templateId === 'tpl-exchange') {
+    var f = ctx.fault.value || '故障';
+    return {
+      script: '您好，您反馈的' + (ctx.model.value || '学习机') + '出现' + f + '，建议先登记售后检测。签收 15 天内出现非人为性能故障的，经检测确认后可申请换货；是否符合以检测结论和换货审核结果为准。订单号方便提供一下吗？',
+      basis: {
+        condition: '签收 15 天内 / 非人为性能故障 / 经售后检测确认',
+        refs: [
+          { code: 'KB-003-02', source: '《学伴退换货政策 v3.2》§3.2', text: '签收 15 天内出现非人为性能故障，经售后检测确认后可申请换货；人为损坏、进液、摔伤等不在免费换货范围。' },
+          { code: 'KB-002-04', source: '《学伴保修政策》§2.4', text: '设备是否能免费保修，以售后检测结论为准；不能在检测前承诺“肯定免费”。' }
+        ]
+      }
+    };
+  }
+  if (decision && decision.decision === 'none') {
+    return {
+      script: '您好，学伴 S6 主机自签收之日起保修 1 年，原装手写笔保修 6 个月；保修期以订单签收日期为准，人为损坏、进液、摔伤等不在免费保修范围，具体以售后检测结论为准。',
+      basis: {
+        condition: '主机保修 1 年 / 手写笔保修 6 个月 / 保修期以签收日期为准',
+        refs: [
+          { code: 'KB-002-01', source: '《学伴保修政策》§2.1', text: '学伴 S6、S5、S3 学习机主机均提供自签收之日起 1 年保修；原装手写笔保修 6 个月。' },
+          { code: 'KB-002-04', source: '《学伴保修政策》§2.4', text: '设备是否能免费保修，以售后检测结论为准。' }
+        ]
+      }
+    };
+  }
+  if (ctx.model.value === '学伴 S6' && ctx.fault.value === '屏幕碎裂') {
+    return {
+      script: SCRIPT_TEXT,
+      basis: {
+        condition: '学伴 S6 / 屏幕碎裂 / 人为损坏 / 保外维修；涉及费用，需说明“最终以售后检测结论为准”',
+        refs: [
+          { code: 'KB-002-04', source: '《学伴学习机售后服务政策 v3.2》§2.3', text: '屏幕碎裂、进液等人为损坏情形，不属于免费保修范围，按保外维修政策处理。' },
+          { code: 'KB-004-01', source: '《学习机维修价格表（2026 Q4）》§4.1', text: '学伴 S6 屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。' }
+        ]
+      }
+    };
+  }
+  return {
+    script: '您好，已收到您反馈的' + ((ctx.model.value || '学习机') + (ctx.fault.value ? ' ' + ctx.fault.value : '')) + '问题。是否保内、如何维修及费用承担以售后检测结论为准，我这边先帮您登记核实，订单号方便提供一下吗？',
+    basis: {
+      condition: '故障描述 / 保修状态待核实 / 以售后检测结论为准',
+      refs: [
+        { code: 'KB-002-04', source: '《学伴保修政策》§2.4', text: '设备是否能免费保修，以售后检测结论为准；不能在检测前承诺“肯定免费”。' }
+      ]
+    }
+  };
 }
 
 /* ============================================================
@@ -801,9 +1306,9 @@ function renderWorkbench() {
   var metaHtml = '';
   if (state.sessionImported) {
     metaHtml = '<div class="chat-meta">' +
-      '<span>session_id：S-20261223-001</span>' +
-      '<span>平台：抖音</span>' +
-      '<span>店铺：学伴旗舰店</span>' +
+      '<span>session_id：' + esc(state.currentSessionId) + '</span>' +
+      '<span>平台：' + esc(state.currentSessionMeta.platform || '抖音') + '</span>' +
+      '<span>店铺：' + esc(state.currentSessionMeta.shop || '学伴旗舰店') + '</span>' +
       '<span>客服：小林</span>' +
       '<span>消息数：' + state.messages.length + '</span>' +
       '</div>';
@@ -844,11 +1349,23 @@ function renderWorkbench() {
       '<div class="small muted mt8">拒答时引用区隐藏；该问题已自动记录到知识缺口看板，管理员可在配置中心转成 FAQ。客服仍可手动生成工单草稿，由人工补全字段。</div>';
   } else if (state.genState === 'success') {
     var fb = state.feedback;
+    var gscript = state.generatedScript || SCRIPT_TEXT;
+    var gb = state.generatedBasis || {
+      condition: '学伴 S6 / 屏幕碎裂 / 人为损坏 / 保外维修；涉及费用，需说明“最终以售后检测结论为准”',
+      refs: [
+        { code: 'KB-002-04', source: '《学伴学习机售后服务政策 v3.2》§2.3', text: '屏幕碎裂、进液等人为损坏情形，不属于免费保修范围，按保外维修政策处理。' },
+        { code: 'KB-004-01', source: '《学习机维修价格表（2026 Q4）》§4.1', text: '学伴 S6 屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。' }
+      ]
+    };
+    var refsHtml = gb.refs.map(function (r) {
+      return '<div class="ref-item"><div class="ref-head"><span>' + esc(r.code) + ' · ' + esc(r.source) + '</span><span>可展开核对</span></div>' +
+        '<div class="ref-text">“' + esc(r.text) + '”</div></div>';
+    }).join('');
     aiContent = '<div class="row" style="justify-content:space-between;margin-bottom:6px;">' +
       '<span class="row"><span class="tag dark">话术</span><span class="tag ai">语气：亲切专业 · 店铺客服</span></span>' +
       '<span class="small muted">生成耗时：1.4s（示例）</span>' +
       '</div>' +
-      '<div class="script-card" id="script-card">' + esc(SCRIPT_TEXT) + '</div>' +
+      '<div class="script-card" id="script-card">' + esc(gscript) + '</div>' +
       '<div class="script-actions">' +
       '<button class="btn primary" id="copy-btn" onclick="copyScript()">' + (state.copied ? '已复制' : '复制话术') + '</button>' +
       '<button class="btn" onclick="setFeedback(\'up\')">' + (fb === 'up' ? '✓ 有帮助' : '有帮助') + '</button>' +
@@ -856,18 +1373,15 @@ function renderWorkbench() {
       '</div>' +
       (fb === 'down' ? '<div class="small muted mt8">已记录：答偏了 / 答漏了 / 拒答错了（原型占位，不展开原因弹窗）</div>' : '') +
       '<div class="divider"></div>' +
-      '<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span class="row"><span class="tag">内部依据</span><span class="small muted">客服可见 · 不直接发给客户</span></span><span class="tag warn">建议转人工确认</span></div>' +
+      '<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span class="row"><span class="tag">内部依据</span><span class="small muted">客服可见 · 不直接发给客户</span></span><span class="tag warn">发送前核对依据</span></div>' +
       '<div class="basis">' +
-      '<div class="basis-title">命中知识：2 条 · 最高相似度 0.86</div>' +
-      '<div>适用条件：学伴 S6 / 屏幕碎裂 / 人为损坏 / 保外维修。涉及费用，需向客户说明“最终以售后检测结论为准”。</div>' +
-      '<div class="ref-item"><div class="ref-head"><span>KB-002-04 · 屏幕碎裂定责</span><span>《学伴学习机售后服务政策 v3.2》§2.3</span></div>' +
-      '<div class="ref-text">“屏幕碎裂、进液等人为损坏情形，不属于免费保修范围，按保外维修政策处理。”</div></div>' +
-      '<div class="ref-item"><div class="ref-head"><span>KB-004-01 · S6 维修价格</span><span>《学习机维修价格表（2026 Q4）》§4.1</span></div>' +
-      '<div class="ref-text">“学伴 S6 屏幕更换参考价格为 399 元（含人工费），最终以售后检测结论为准。”</div></div>' +
+      '<div class="basis-title">命中知识：' + gb.refs.length + ' 条 · 最高相似度 0.86（模拟）</div>' +
+      '<div>适用条件：' + esc(gb.condition) + '</div>' +
+      refsHtml +
       '<div class="mt8"><button class="btn link" onclick="this.parentNode.querySelectorAll(\'.ref-text\').forEach(function(el){el.style.display = el.style.display === \'none\' ? \'block\' : \'none\';}); this.textContent = this.textContent === \'收起引用原文\' ? \'展开引用原文\' : \'收起引用原文\';">收起引用原文</button></div>' +
       '</div>' +
-      '<div class="alert warn mt12"><div class="alert-title">转人工提示</div><div>涉及保外费用与人为损坏定责，建议转售后专员确认后再向客户承诺。</div>' +
-      '<div class="row mt8"><button class="btn small" onclick="markTransfer()">转人工</button><span class="small muted" id="transfer-state"></span></div></div>';
+      '<div class="alert warn mt12"><div class="alert-title">转人工 / 人工确认提示</div><div>涉及费用、保修定责或退换货审核时，不能替专员承诺结果；请先核对引用依据，必要时转人工确认后再发送。</div>' +
+      '<div class="row mt8"><button class="btn small" onclick="markTransfer()"' + (state.transferMarked ? ' disabled' : '') + '>' + (state.transferMarked ? '已标记转人工' : '转人工') + '</button><span class="small muted" id="transfer-state">' + (state.transferMarked ? '已标记转人工：当前会话需人工确认' : '') + '</span></div></div>';
   }
 
   var generateDisabled = !state.sessionImported || state.genState === 'loading';
@@ -889,7 +1403,7 @@ function renderWorkbench() {
     '<button class="btn" id="draft-btn" onclick="generateTicketDraft()" ' + (draftDisabled ? 'disabled' : '') + '>生成工单草稿</button>' +
     '<span class="small muted">' + (!state.sessionImported ? '请先导入会话' : (state.genState === 'idle' ? '先生成话术后可生成工单' : '工单草稿从右侧抽屉打开')) + '</span>' +
     '</div>' +
-    (state.lastTicket ? '<div class="alert ok mt8"><div class="row" style="justify-content:space-between;"><span>工单已提交：<b>' + esc(state.lastTicket) + '</b></span><button class="btn small" onclick="navigate(\'/tickets\')">查看工单</button></div></div>' : '') +
+    (state.lastTicket ? '<div class="alert ok mt8"><div class="row" style="justify-content:space-between;"><span>工单已提交：<b>' + esc(state.lastTicket.id) + '</b> · ' + esc(state.lastTicket.template) + ' · ' + esc(state.lastTicket.shop) + '</span><button class="btn small" onclick="navigate(\'/tickets\')">查看工单</button></div></div>' : '') +
     '</div>' +
     '</section>';
 
@@ -897,46 +1411,72 @@ function renderWorkbench() {
   if (state.drawerOpen && state.ticketDraft) {
     drawerHtml = renderTicketDrawer();
   }
+  var decisionHtml = '';
+  if (state.lastDecision && state.lastDecision.decision === 'none' && !state.drawerOpen) {
+    decisionHtml = '<div class="alert ok mt8" id="decision-card"><div class="alert-title">建单判断：无需建单</div>' +
+      '<div class="small">' + esc(state.lastDecision.reason) + '</div>' +
+      '<div class="row mt8"><span class="small muted">可直接使用上方的政策话术结束会话。</span>' +
+      '<button class="btn small" type="button" onclick="overrideTicketDecision()">仍然人工建单</button></div></div>';
+  } else if (state.lastDecision && state.lastDecision.decision === 'confirm' && !state.drawerOpen) {
+    decisionHtml = '<div class="alert warn mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(state.lastDecision.title) + '</div>' +
+      '<div class="small">' + esc(state.lastDecision.reason) + '</div>' +
+      '<div class="row mt8"><button class="btn small primary" type="button" onclick="openDecisionDraft()">确认诉求并查看草稿</button></div></div>';
+  } else if (state.lastDecision && state.lastDecision.decision === 'ticket' && !state.drawerOpen && !state.lastTicket) {
+    decisionHtml = '<div class="alert ok mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(state.lastDecision.title) + '</div>' +
+      '<div class="small">' + esc(state.lastDecision.reason) + '</div>' +
+      '<div class="row mt8"><button class="btn small primary" type="button" onclick="generateTicketDraft()">查看工单草稿并人工确认</button></div></div>';
+  }
 
   return '<div class="page-head">' +
-    '<div><h1>客服工作台</h1><div class="page-sub">核心主路径：导入会话 → 看话术与内部依据 → 复制话术 → 生成工单草稿 → 补全并提交。</div></div>' +
+    '<div><h1>客服工作台</h1><div class="page-sub">核心主路径：导入会话 → 建单判断 → 话术与依据 → 动态工单草稿 → 人工确认 → 提交 / 退回。</div></div>' +
     '<div class="head-actions"><span class="tag">模拟品牌：学伴</span><span class="tag">角色：一线客服</span></div>' +
     '</div>' +
     '<div class="wb-toolbar">' +
-    '<span class="small muted">快捷演示：</span>' +
-    '<button class="btn small" onclick="runQuickDemo()">一键加载示例并生成</button>' +
+    '<span class="small muted">示例场景：</span>' +
+    '<select class="select" id="demo-scenario" style="width:255px;padding:4px 6px;font-size:12px;" onchange="loadDemoScenario(this.value)" ' + (state.genState === 'loading' ? 'disabled' : '') + '>' +
+    Object.keys(SAMPLE_SESSIONS).map(function (k) {
+      return '<option value="' + k + '"' + (state.selectedScenario === k ? ' selected' : '') + '>' + esc(SAMPLE_SESSIONS[k].label) + '</option>';
+    }).join('') +
+    '</select>' +
+    '<button class="btn small" onclick="runQuickDemo()">加载场景并生成话术</button>' +
     '<button class="btn small ghost" onclick="openImportModal(\'json\')">查看 JSON 导入格式</button>' +
-    '<span class="small muted">也可以按左侧空态的三个入口逐步操作。</span>' +
+    '<span class="small muted">不同场景会生成不同的话术与工单草稿。</span>' +
     '</div>' +
-    '<div class="wb-grid">' + chatPanel + aiPanel + '</div>' + drawerHtml;
+    '<div class="wb-grid">' + chatPanel + aiPanel + '</div>' +
+    '<div id="decision-wrap">' + decisionHtml + '</div>' + drawerHtml;
 }
 
 function draftNeedsConfirm(f) {
-  return !!(f.required && f.conf != null && f.conf < 0.9 && !f.modified && !f.confirmed);
+  return !!(f && f.needsConfirm && !f.confirmed && !f.modified);
 }
-function findDuplicateTicket() {
-  if (!state.ticketDraft) return null;
-  var sessionId = 'S-20261223-001';
-  var orderField = state.ticketDraft.fields.find(function (f) { return f.label === '订单号'; });
+function findDuplicateTicket(draft) {
+  var d = draft || state.ticketDraft;
+  if (!d) return null;
+  var sessionId = state.currentSessionId || 'S-20261223-001';
+  var orderField = d.fields.find(function (f) { return f.label === '订单号'; });
   var orderNo = orderField ? String(orderField.value || '').trim() : '';
   return state.tickets.find(function (t) {
     if (t.sessionId === sessionId) return true;
     return !!(orderNo && t.fields && t.fields['订单号'] === orderNo);
   }) || null;
 }
-function getDraftStatus(fields) {
-  var missing = fields.filter(function (f) { return f.required && !String(f.value).trim(); });
+function getDraftStatus(draft) {
+  if (!draft) return { missing: [], unconfirmed: [], dup: null, needDup: false, decisionPending: false, canSubmit: false, hint: '暂无草稿' };
+  var fields = draft.fields || [];
+  var missing = fields.filter(isFieldMissing);
   var unconfirmed = fields.filter(draftNeedsConfirm);
-  var dup = findDuplicateTicket();
-  var needDup = !!(dup && !state.ticketDraft.duplicateConfirmed);
+  var dup = findDuplicateTicket(draft);
+  var needDup = !!(dup && !draft.duplicateConfirmed);
+  var decisionPending = !!(draft.decision && draft.decision.decision === 'confirm' && !draft.decisionConfirmed);
   var parts = [];
+  if (decisionPending) parts.push('需先确认建单诉求');
   if (missing.length) parts.push('还缺 ' + missing.length + ' 个必填项：' + missing.map(function (f) { return f.label; }).join('、'));
-  if (unconfirmed.length) parts.push('需确认低置信度字段：' + unconfirmed.map(function (f) { return f.label; }).join('、'));
+  if (unconfirmed.length) parts.push('需人工确认：' + unconfirmed.map(function (f) { return f.label; }).join('、'));
   if (needDup) parts.push('请先勾选确认不是重复工单');
   return {
-    missing: missing, unconfirmed: unconfirmed, dup: dup, needDup: needDup,
+    missing: missing, unconfirmed: unconfirmed, dup: dup, needDup: needDup, decisionPending: decisionPending,
     canSubmit: parts.length === 0,
-    hint: parts.length ? parts.join('；') : '必填项已补全，可以提交'
+    hint: parts.length ? parts.join('；') : '必填项与人工确认均已完成，可以提交'
   };
 }
 function locateEvidence(idx) {
@@ -958,62 +1498,73 @@ function confirmDuplicate(checked) {
   state.ticketDraft.duplicateConfirmed = !!checked;
   refreshDraftUI();
 }
-
-function draftBadge(f) {
-  var low = draftNeedsConfirm(f);
-  if (f.modified) return '人工修改';
-  if (low) return '低置信度 · 待确认';
-  if (f.conf != null && f.conf < 0.9 && f.confirmed) return '已人工确认';
-  return f.ai ? 'AI 预填' : '需人工填写';
+function confirmDecision(checked) {
+  if (!state.ticketDraft) return;
+  state.ticketDraft.decisionConfirmed = !!checked;
+  refreshDraftUI();
 }
-
 function renderTicketDrawer() {
   var d = state.ticketDraft;
-  var dup = findDuplicateTicket();
+  var dup = findDuplicateTicket(d);
+  var dec = d.decision || {};
+  var decisionHtml = '';
+  if (dec.decision === 'confirm') {
+    decisionHtml = '<div class="alert warn mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(dec.title || '需确认是否建单') + '</div>' +
+      '<div class="small">' + esc(dec.reason || '') + '</div>' +
+      '<label class="confirm-box"><input type="checkbox" onchange="confirmDecision(this.checked)"' + (d.decisionConfirmed ? ' checked' : '') + '> 我已确认客户诉求，按当前模板生成工单草稿</label></div>';
+  } else {
+    decisionHtml = '<div class="alert ok mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(dec.title || '建议建单') + '</div>' +
+      '<div class="small">' + esc(dec.reason || '') + '</div></div>';
+  }
   var rows = d.fields.map(function (f, i) {
     var control = '';
     if (f.type === 'select') {
       control = '<select class="select" onchange="updateDraftField(' + i + ', this.value)">' +
-        f.options.map(function (o) { return '<option' + (o === f.value ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+        f.options.map(function (o) { return '<option value="' + esc(o) + '"' + (o === f.value ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
         '</select>';
     } else if (f.type === 'textarea') {
       control = '<textarea class="textarea" rows="3" oninput="updateDraftField(' + i + ', this.value)">' + esc(f.value) + '</textarea>';
     } else {
       control = '<input class="input" type="text" value="' + esc(f.value) + '" placeholder="待补充" oninput="updateDraftField(' + i + ', this.value)">';
     }
+    var status = fieldStatus(f);
+    var missing = isFieldMissing(f);
     var low = draftNeedsConfirm(f);
-    var badgeText = draftBadge(f);
-    var badgeCls = (f.modified || !f.ai) ? 'manual' : '';
-    var conf = f.ai && f.conf != null ? '<span>置信度 ' + Math.round(f.conf * 100) + '%</span>' : '';
-    var evidence = f.evidence
-      ? '<span>依据：' + esc(f.evidence) + (f.evidenceIdx != null ? ' <button class="btn small" type="button" onclick="locateEvidence(' + f.evidenceIdx + ')">定位原文</button>' : '') + '</span>'
-      : '<span>会话中未提及</span>';
-    var confirmBox = (f.conf != null && f.conf < 0.9 && !f.modified)
-      ? '<label class="row small" style="margin-top:6px;color:#7a5700;gap:6px;"><input type="checkbox" onchange="confirmDraftField(' + i + ', this.checked)"' + (f.confirmed ? ' checked' : '') + '> 我已核对上方原文，确认“' + esc(f.label) + '”填写正确</label>'
+    var evidence = '<span>' + (f.evidenceType ? '<span class="tag" style="font-size:10px;">' + esc(f.evidenceType) + '</span> ' : '') +
+      esc(f.evidence || '会话中未提及') + (f.evidenceIdx != null ? ' <button class="btn small" type="button" onclick="locateEvidence(' + f.evidenceIdx + ')">定位原文</button>' : '') + '</span>';
+    var confirmBox = (f.needsConfirm && !f.modified)
+      ? '<label class="confirm-box"><input type="checkbox" onchange="confirmDraftField(' + i + ', this.checked)"' + (f.confirmed ? ' checked' : '') + '> 我已核对依据，确认“' + esc(f.label) + '”填写正确</label>'
       : '';
-    var missing = f.required && !String(f.value).trim();
-    return '<div class="field-row' + (missing ? ' missing' : '') + (low ? ' low-conf' : '') + '" data-idx="' + i + '">' +
+    var tip = '';
+    if (missing) {
+      tip = '<div class="missing-tip">必填项缺失，请补充' + (f.missingNote ? '（' + esc(f.missingNote) + '）' : '') + '</div>';
+    } else if (f.conflict) {
+      tip = '<div class="status-tip err">' + esc(f.conflictNote || '会话中出现多个不同值，已采用最新值，请人工确认。') + '</div>';
+    } else if (low) {
+      tip = '<div class="status-tip">请核对上方依据并勾选确认</div>';
+    }
+    return '<div class="field-row' + (missing ? ' missing' : '') + (f.conflict ? ' conflict-row' : '') + (low ? ' low-conf' : '') + '" data-idx="' + i + '">' +
       '<div class="field-label-line"><span class="fl">' + esc(f.label) + (f.required ? '<span class="req">*</span>' : ' <span class="small muted">选填</span>') + '</span>' +
-      '<span class="ai-badge ' + badgeCls + '">' + badgeText + '</span></div>' +
+      '<span class="ai-badge ' + status.code + '">' + esc(status.label) + '</span></div>' +
       control +
-      '<div class="field-evidence">' + conf + evidence + '</div>' +
-      confirmBox +
-      (missing ? '<div class="missing-tip">必填项缺失，请补充</div>' : (low ? '<div class="low-conf-tip">该字段置信度低于 90%，提交前必须人工核对并勾选确认。</div>' : '')) +
+      '<div class="field-evidence">' + evidence + '</div>' +
+      confirmBox + tip +
       '</div>';
   }).join('');
-  var st = getDraftStatus(d.fields);
+  var st = getDraftStatus(d);
   var dupHtml = dup ? '<div class="alert warn mt8" id="dup-warning"><div class="alert-title">疑似重复建单</div>' +
     '<div class="small">该会话已存在工单 <b>' + esc(dup.id) + '</b>（' + esc(dup.status) + '，' + esc(dup.agent) + ' · ' + esc(dup.time) + '）。</div>' +
     '<div class="row mt8"><button class="btn small" type="button" onclick="closeDrawer();openTicket(\'' + dup.id + '\')">查看已有工单</button></div>' +
     '<label class="row small" style="margin-top:8px;gap:6px;"><input type="checkbox" onchange="confirmDuplicate(this.checked)"' + (d.duplicateConfirmed ? ' checked' : '') + '> 我已核对，不是重复工单，仍要新建</label>' +
     '</div>' : '';
   return '<aside class="drawer" id="ticket-drawer">' +
-    '<div class="drawer-head"><div><h3>工单草稿 · 右侧抽屉</h3><div class="small muted">来源会话：S-20261223-001</div></div><button class="btn small" onclick="closeDrawer()">收起 ✕</button></div>' +
+    '<div class="drawer-head"><div><h3>工单草稿 · 右侧抽屉</h3><div class="small muted">来源会话：' + esc(state.currentSessionId) + '</div></div><button class="btn small" onclick="closeDrawer()">收起 ✕</button></div>' +
     '<div class="drawer-body">' +
-    '<div class="field"><label>工单模板</label><select class="select" onchange="showToast(\'原型仅演示“售后维修工单”模板的字段抽取\')">' +
-    state.templates.map(function (t) { return '<option' + (t.id === 'tpl-repair' ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') +
+    '<div class="field"><label>工单模板（按客户诉求选择，可人工调整）</label><select class="select" onchange="changeDraftTemplate(this.value)">' +
+    state.templates.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === d.templateId ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') +
     '</select></div>' +
-    '<div class="alert mt8"><div class="small">AI 会从会话中抽取可提取字段，缺失或需核实的字段标为“待补充”，不会自动猜测。点击“定位原文”可回到会话核对；低置信度字段需人工勾选确认后才能提交。</div></div>' +
+    decisionHtml +
+    '<div class="alert mt8"><div class="small">字段来自客户原话或模拟政策依据；缺失项留空不猜测。每个字段显示来源与状态，<b>待补充 / 存在冲突 / 需人工确认</b> 处理完才能提交。</div></div>' +
     dupHtml +
     '<div class="divider"></div>' +
     rows +
@@ -1021,53 +1572,100 @@ function renderTicketDrawer() {
     '</div>' +
     '<div class="drawer-foot">' +
     '<div class="small" id="draft-hint" style="margin-bottom:8px;color:#6b4e00;">' + esc(st.hint) + '</div>' +
-    '<div class="row"><button class="btn" onclick="showToast(\'草稿已保存（原型占位）\')">保存草稿</button>' +
+    '<div class="row"><button class="btn" onclick="showToast(\'草稿已保存（本地演示）\')">保存草稿</button>' +
     '<button class="btn primary grow" id="draft-submit" onclick="submitTicket()" ' + (st.canSubmit ? '' : 'disabled') + '>提交工单</button></div>' +
     '</div></aside>';
 }
-
 function refreshDraftUI() {
   if (!state.ticketDraft) return;
   var fields = state.ticketDraft.fields;
   fields.forEach(function (f, i) {
     var row = document.querySelector('.field-row[data-idx="' + i + '"]');
     if (!row) return;
-    var missing = f.required && !String(f.value).trim();
+    var missing = isFieldMissing(f);
     var low = draftNeedsConfirm(f);
     row.classList.toggle('missing', missing);
     row.classList.toggle('low-conf', low);
+    row.classList.toggle('conflict-row', !!f.conflict && !f.modified);
+    var status = fieldStatus(f);
     var badge = row.querySelector('.ai-badge');
     if (badge) {
-      badge.textContent = draftBadge(f);
-      badge.className = 'ai-badge ' + ((f.modified || !f.ai) ? 'manual' : '');
+      badge.textContent = status.label;
+      badge.className = 'ai-badge ' + status.code;
     }
-    row.querySelectorAll('.missing-tip, .low-conf-tip').forEach(function (el) { el.remove(); });
+    row.querySelectorAll('.missing-tip, .status-tip').forEach(function (el) { el.remove(); });
     if (missing) {
       var div = document.createElement('div');
       div.className = 'missing-tip';
-      div.textContent = '必填项缺失，请补充';
+      div.textContent = '必填项缺失，请补充' + (f.missingNote ? '（' + f.missingNote + '）' : '');
       row.appendChild(div);
+    } else if (f.conflict && !f.modified) {
+      var ct = document.createElement('div');
+      ct.className = 'status-tip err';
+      ct.textContent = f.conflictNote || '会话中出现多个不同值，已采用最新值，请人工确认。';
+      row.appendChild(ct);
     } else if (low) {
       var tip = document.createElement('div');
-      tip.className = 'low-conf-tip';
-      tip.textContent = '该字段置信度低于 90%，提交前必须人工核对并勾选确认。';
+      tip.className = 'status-tip';
+      tip.textContent = '请核对上方依据并勾选确认';
       row.appendChild(tip);
     }
+    var cb = row.querySelector('.confirm-box');
+    if (cb) {
+      cb.style.display = (!f.modified && f.needsConfirm) ? 'flex' : 'none';
+      var inp = cb.querySelector('input');
+      if (inp) inp.checked = !!f.confirmed;
+    }
   });
-  var st = getDraftStatus(fields);
+  var st = getDraftStatus(state.ticketDraft);
   var btn = document.getElementById('draft-submit');
   if (btn) btn.disabled = !st.canSubmit;
   var hint = document.getElementById('draft-hint');
   if (hint) hint.textContent = st.hint;
 }
-
 function updateDraftField(idx, value) {
   if (!state.ticketDraft) return;
   var f = state.ticketDraft.fields[idx];
   if (!f) return;
+  if (String(f.value) === String(value)) return;
   f.value = value;
-  if (f.ai) { f.ai = false; f.modified = true; }
+  f.modified = true;
+  f.ai = false;
+  f.confirmed = true;
+  f._editLogged = true;
+  logEvent('field_modified', { sessionId: state.currentSessionId, field: f.label, before: f.original, after: value });
   refreshDraftUI();
+}
+function changeDraftTemplate(templateId) {
+  if (!state.ticketDraft || !state.draftContext) return;
+  var dec = state.ticketDraft.decision || state.lastDecision || makeDecision('ticket', templateId, '建议建单', '', null);
+  var dc = state.ticketDraft.decisionConfirmed;
+  var dupc = state.ticketDraft.duplicateConfirmed;
+  state.ticketDraft = buildTicketDraft(templateId, state.draftContext, dec);
+  state.ticketDraft.decisionConfirmed = dc;
+  state.ticketDraft.duplicateConfirmed = dupc;
+  render();
+  showToast('已切换工单模板：' + state.ticketDraft.templateName);
+}
+function openDecisionDraft() {
+  if (!state.sessionImported || !state.lastDecision) return;
+  state.draftContext = state.draftContext || extractDraftContext(state.messages);
+  state.ticketDraft = buildTicketDraft(state.lastDecision.templateId || 'tpl-repair', state.draftContext, state.lastDecision);
+  state.drawerOpen = true;
+  state.lastTicket = null;
+  render();
+}
+function overrideTicketDecision() {
+  if (!state.sessionImported) { showToast('请先导入会话'); return; }
+  var ctx = state.draftContext || extractDraftContext(state.messages);
+  var dec = makeDecision('ticket', 'tpl-repair', '人工改为建单 · 维修工单', '客服人工覆盖了“无需建单”判断，按维修工单处理。', state.lastDecision ? state.lastDecision.evidenceIdx : 0);
+  state.lastDecision = dec;
+  state.draftContext = ctx;
+  state.ticketDraft = buildTicketDraft('tpl-repair', ctx, dec);
+  state.drawerOpen = true;
+  state.lastTicket = null;
+  logEvent('decision_overridden', { sessionId: state.currentSessionId, templateId: 'tpl-repair' });
+  render();
 }
 
 /* ============================================================
@@ -1143,8 +1741,9 @@ function renderModal() {
       reasonHtml = '<div class="alert warn" style="margin-bottom:10px;"><div class="alert-title">主管已退回，请修改后重新提交</div><div>退回原因：' + esc(t.returnReason || '未填写') + '</div></div>';
     }
     var historyHtml = (t.history || []).map(function (h) {
-      return '<div style="margin-bottom:6px;"><span class="small muted">' + esc(h.time) + ' · ' + esc(h.actor) + '</span> <b class="small">' + esc(h.action) + '</b>' +
-        (h.note ? '<div class="small muted">' + esc(h.note) + '</div>' : '') + '</div>';
+      var hh = typeof h === 'string' ? { time: '', actor: '系统', action: h, note: '' } : h;
+      return '<div style="margin-bottom:6px;"><span class="small muted">' + esc(hh.time || '') + ' · ' + esc(hh.actor || '') + '</span> <b class="small">' + esc(hh.action || '') + '</b>' +
+        (hh.note ? '<div class="small muted">' + esc(hh.note) + '</div>' : '') + '</div>';
     }).join('');
     var footHtml = '<button class="btn" onclick="closeModal()">关闭</button>';
     if (canResubmit) footHtml = '<button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="resubmitTicket(\'' + t.id + '\')">修改并重新提交</button>';
@@ -1154,11 +1753,11 @@ function renderModal() {
       '<div class="modal-body">' +
       '<div class="row wrap" style="margin-bottom:10px;"><span class="tag ' + statusCls + '">' + esc(t.status) + '</span>' +
       (isOverdueTicket(t) ? '<span class="tag err">SLA 超时</span>' : '') +
-      '<span class="tag">' + (t.modified ? '客服修改过 AI 草稿' : '直接采纳 AI 草稿') + '</span><span class="tag">来源会话：S-20261223-001</span></div>' +
+      '<span class="tag">' + (hasTicketModification(t) ? '客服修改过 AI 草稿' : '直接采纳 AI 草稿') + '</span><span class="tag">来源会话：' + esc(t.sessionId || '—') + '</span><span class="tag">店铺：' + esc(t.shop || '—') + '</span></div>' +
       reasonHtml +
       '<div class="scroll-x">' + fieldHtml + '</div>' +
       '<div class="divider"></div>' +
-      '<div class="kv"><div class="k">会话摘要</div><div class="v">客户反馈学伴 S6 屏幕碎裂，询问换屏价格；客服确认购买约半年、人为摔坏，告知保外维修政策并登记工单。</div>' +
+      '<div class="kv"><div class="k">工单摘要</div><div class="v">' + esc(t.summary || '—') + (t.modified && Array.isArray(t.modified) && t.modified.length ? '<div class="small muted" style="margin-top:4px;">人工修改：' + t.modified.map(function (m) { return esc(m.label) + '（' + esc(m.before || '空') + ' → ' + esc(m.after || '空') + '）'; }).join('；') + '</div>' : '') + '</div>' +
       '<div class="k">SLA 状态</div><div class="v">' + (isOverdueTicket(t) ? '<span class="tag err">已超时</span> <span class="small muted">待处理/处理中超时工单在列表中高亮，完成后自动消除</span>' : '<span class="tag ok">正常</span>') + '</div>' +
       '<div class="k">状态流转</div><div class="v">' + (canChange ? '<select class="select" style="width:150px;" onchange="changeTicketStatus(\'' + t.id + '\', this.value)">' + statusOptions + '</select> <span class="small muted">（主管可改状态；退回请点底部“退回修改”）</span>' : esc(t.status) + ' <span class="small muted">（当前角色只读）</span>') + '</div>' +
       '<div class="k">操作记录</div><div class="v small">' + (historyHtml || '<span class="muted">暂无操作记录</span>') + '</div></div>' +
@@ -1216,19 +1815,18 @@ function switchImportTab(tab) {
 function fillPasteExample() {
   var ta = document.getElementById('paste-text');
   if (ta) {
-    ta.value = SAMPLE_MESSAGES.map(function (m) { return (m.sender === 'customer' ? '客户' : '客服') + '：' + m.text; }).join('\n');
+    var sc = SAMPLE_SESSIONS[state.selectedScenario] || SAMPLE_SESSIONS.repair;
+    ta.value = sc.messages.map(function (m) { return (m.sender === 'customer' ? '客户' : '客服') + '：' + m.text; }).join('\n');
   }
 }
 function loadSampleAndClose() {
-  state.sessionImported = true;
-  state.messages = SAMPLE_MESSAGES.map(function (m) { return Object.assign({}, m); });
-  state.genState = 'idle';
-  state.feedback = null;
-  state.copied = false;
-  state.lastTicket = null;
+  var key = state.selectedScenario || 'repair';
+  var sc = SAMPLE_SESSIONS[key] || SAMPLE_SESSIONS.repair;
+  startSession(sc.messages.map(function (m) { return Object.assign({}, m); }),
+    { sessionId: sc.sessionId, platform: sc.platform, shop: sc.shop, agent: '小林' }, key);
   closeModal();
   render();
-  showToast('已加载示例会话：S-20261223-001');
+  showToast('已加载示例会话：' + sc.sessionId);
 }
 function loadSampleSession() {
   loadSampleAndClose();
@@ -1264,12 +1862,9 @@ function parsePaste() {
     errEl.innerHTML = '<div class="alert-title">缺少客户消息</div><div>至少需要 1 条“客户：”开头的消息，才能生成话术和工单草稿。</div>';
     return;
   }
-  state.sessionImported = true;
-  state.messages = msgs;
-  state.genState = 'idle';
-  state.feedback = null;
-  state.copied = false;
-  state.lastTicket = null;
+  var now = new Date();
+  var sid = 'S-' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '-' + String(Math.floor(Math.random() * 900) + 100);
+  startSession(msgs, { sessionId: sid, platform: '未标注平台', shop: '未标注店铺', agent: '小林' }, 'custom');
   closeModal();
   render();
   showToast('已导入 ' + msgs.length + ' 条消息');
@@ -1292,12 +1887,13 @@ function handleJsonFile(input) {
         throw new Error('messages 中 sender 仅允许 customer / agent，且 text 不能为空');
       }
       if (!data.messages.some(function (m) { return m.sender === 'customer'; })) throw new Error('至少需要一条 customer 消息');
-      state.sessionImported = true;
-      state.messages = data.messages.map(function (m) { return { sender: m.sender, text: m.text, ts: m.ts || '' }; });
-      state.genState = 'idle';
-      state.feedback = null;
-      state.copied = false;
-      state.lastTicket = null;
+      var imported = data.messages.map(function (m) { return { sender: m.sender, text: m.text, ts: m.ts || '' }; });
+      startSession(imported, {
+        sessionId: data.session_id || ('S-JSON-' + String(Math.floor(Math.random() * 900) + 100)),
+        platform: data.platform || '未标注平台',
+        shop: data.shop || '未标注店铺',
+        agent: '小林'
+      }, 'custom');
       closeModal();
       render();
       showToast('已导入 JSON：' + (data.session_id || '未命名会话'));
@@ -1328,132 +1924,164 @@ function clearSession() {
 function setDemoMode(val) {
   state.demoMode = val;
 }
-function runQuickDemo() {
-  if (state.genState === 'loading') return;
+function startSession(messages, meta, scenarioKey) {
   state.sessionImported = true;
-  state.messages = SAMPLE_MESSAGES.map(function (m) { return Object.assign({}, m); });
-  state.genState = 'idle';
-  state.feedback = null;
-  state.copied = false;
-  state.lastTicket = null;
-  state.demoMode = 'normal';
+  state.messages = messages || [];
+  state.currentSessionId = (meta && meta.sessionId) || state.currentSessionId || 'S-20261223-001';
+  state.currentSessionMeta = {
+    platform: (meta && meta.platform) || '抖音',
+    shop: (meta && meta.shop) || '学伴旗舰店',
+    agent: (meta && meta.agent) || '小林'
+  };
+  state.sessionStartedAt = Date.now();
+  state.genState = 'idle'; state.genPhase = '';
+  state.genRequestId = (state.genRequestId || 0) + 1;
+  state.copied = false; state.feedback = null; state.feedbackReason = ''; state.feedbackNote = '';
+  state.transferMarked = false;
+  state.lastDecision = null; state.draftContext = null; state.ticketDraft = null;
+  state.drawerOpen = false; state.lastTicket = null;
+  state.generatedScript = ''; state.generatedBasis = null; state.currentSuggestionId = '';
+  state.selectedScenario = scenarioKey || state.selectedScenario || 'repair';
+  logEvent('session_import', {
+    sessionId: state.currentSessionId,
+    platform: state.currentSessionMeta.platform,
+    shop: state.currentSessionMeta.shop,
+    messageCount: state.messages.length,
+    scenario: state.selectedScenario
+  });
+}
+function loadDemoScenario(key) {
+  var sc = SAMPLE_SESSIONS[key];
+  if (!sc) return;
+  if (state.genState === 'loading') { showToast('AI 正在生成，请稍候'); return; }
+  state.selectedScenario = key;
+  startSession(sc.messages.map(function (m) { return Object.assign({}, m); }),
+    { sessionId: sc.sessionId, platform: sc.platform, shop: sc.shop, agent: '小林' }, key);
   render();
+}
+function runQuickDemo() {
+  if (state.genState === 'loading') { showToast('AI 正在生成，请稍候'); return; }
+  loadDemoScenario(state.selectedScenario || 'repair');
   generateScript();
 }
 function generateScript() {
   if (!state.sessionImported) { showToast('请先导入会话'); return; }
-  if (state.genState === 'loading') return;
-  state.genState = 'loading';
-  state.feedback = null;
+  if (state.genState === 'loading') { showToast('AI 正在生成，请稍候'); return; }
+  state.genState = 'loading'; state.genPhase = '正在读取会话、检索知识库并核对引用依据…';
+  state.genRequestId++;
   state.copied = false;
-  state.lastTicket = null;
-  state.drawerOpen = false;
+  state.feedback = null; state.feedbackReason = ''; state.feedbackNote = '';
+  state.generatedScript = ''; state.generatedBasis = null; state.currentSuggestionId = '';
+  state.lastDecision = null; state.draftContext = null; state.ticketDraft = null; state.drawerOpen = false; state.lastTicket = null;
+  state.transferMarked = false;
+  var reqId = state.genRequestId;
+  var ctx = extractDraftContext(state.messages);
   render();
   setTimeout(function () {
-    if (state.demoMode === 'error') state.genState = 'error';
-    else if (state.demoMode === 'refused') { state.genState = 'refused'; recordKnowledgeGap(); }
-    else state.genState = 'success';
+    if (reqId !== state.genRequestId) return;
+    if (!state.sessionImported) { state.genState = 'idle'; state.genPhase = ''; return; }
+    var decision = decideTicket(state.messages, ctx);
+    var bundle = buildScriptBundle(state.messages, ctx, decision);
+    state.genState = 'success'; state.genPhase = '';
+    state.generatedScript = bundle.script;
+    state.generatedBasis = bundle.basis;
+    state.draftContext = ctx;
+    state.lastDecision = decision;
+    state.currentSuggestionId = state.messages.map(function (m) { return m.text || ''; }).join('').slice(0, 60);
+    logEvent('script_generated', {
+      sessionId: state.currentSessionId, platform: state.currentSessionMeta.platform, shop: state.currentSessionMeta.shop,
+      decision: decision.decision, templateId: decision.templateId || ''
+    });
     render();
-  }, 750);
+  }, 700);
 }
 function recordKnowledgeGap() {
-  var firstCustomer = state.messages.find(function (m) { return m.sender === 'customer'; });
-  var q = firstCustomer ? firstCustomer.text.trim() : '未识别问题';
-  var existing = state.knowledgeGaps.find(function (g) { return g.question === q && g.status === '待处理'; });
-  if (existing) {
-    existing.count += 1;
-    existing.lastTime = '12-28 ' + nowTime();
-  } else {
-    var d = new Date();
-    var stamp = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-    var seq = String(state.knowledgeGaps.length + 1).padStart(3, '0');
-    state.knowledgeGaps.unshift({
-      id: 'KG-' + stamp + '-' + seq,
-      question: q,
-      count: 1,
-      lastTime: '12-28 ' + nowTime(),
-      source: '客服工作台',
-      status: '待处理',
-      faqId: ''
-    });
-  }
+  if (state.feedback === 'up' || state.genState !== 'success') return;
+  state.feedback = 'down';
+  logEvent('feedback_given', { sessionId: state.currentSessionId, type: 'down' });
+  render();
 }
 function copyScript() {
-  var text = (state.genState === 'refused' ? REFUSED_TEXT : SCRIPT_TEXT);
-  var done = function () {
-    state.copied = true;
-    var btn = document.getElementById('copy-btn');
-    if (btn) btn.textContent = '已复制';
-    showToast('话术已复制到剪贴板');
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
-  } else {
-    fallbackCopy(text);
-    done();
-  }
-}
-function fallbackCopy(text) {
-  var ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.left = '-9999px';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); } catch (e) {}
-  ta.remove();
-}
-function setFeedback(type) {
-  if (type === 'up') {
-    state.feedback = 'up';
-    render();
-    showToast('已记录：有帮助');
+  if (!state.sessionImported || state.genState !== 'success') {
+    showToast('先加载示例并生成话术');
     return;
   }
-  state.modal = { type: 'feedback' };
-  renderModal();
+  var plain = state.generatedScript || SCRIPT_TEXT;
+  var markCopied = function () {
+    state.copied = true;
+    logEvent('script_copied', {
+      sessionId: state.currentSessionId, platform: state.currentSessionMeta.platform, shop: state.currentSessionMeta.shop
+    });
+    render();
+    showToast('已复制话术文本');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(plain).then(markCopied).catch(function () {
+      var ta = document.createElement('textarea');
+      ta.value = plain; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); markCopied(); } catch (e) { showToast('复制失败，请手动选中脚本'); }
+      document.body.removeChild(ta);
+    });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = plain; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); markCopied(); } catch (e) { showToast('复制失败，请手动选中脚本'); }
+    document.body.removeChild(ta);
+  }
+}
+function setFeedback(type) {
+  if (state.genState !== 'success') { showToast('先生成话术'); return; }
+  if (type === 'up') {
+    state.feedback = state.feedback === 'up' ? null : 'up';
+    state.feedbackReason = ''; state.feedbackNote = '';
+    if (state.feedback === 'up') logEvent('feedback_given', { sessionId: state.currentSessionId, type: 'up' });
+    render();
+  } else {
+    state.feedback = state.feedback === 'down' ? null : 'down';
+    if (state.feedback === 'down') logEvent('feedback_given', { sessionId: state.currentSessionId, type: 'down' });
+    openFeedbackModal();
+    refreshFeedbackModal();
+  }
 }
 function submitFeedback() {
-  var reasonEl = document.querySelector('input[name="fb-reason"]:checked');
-  var noteEl = document.getElementById('fb-note');
-  if (!reasonEl) { showToast('请选择问题原因'); return; }
-  var d = new Date();
-  var stamp = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-  var seq = String(state.feedbackCases.length + 1).padStart(3, '0');
-  state.feedbackCases.unshift({
-    id: 'FB-' + stamp + '-' + seq,
-    question: '学伴 S6 屏幕碎了换屏多少钱？',
-    answer: state.genState === 'refused' ? REFUSED_TEXT : SCRIPT_TEXT,
-    reason: reasonEl.value,
-    note: noteEl ? noteEl.value.trim() : '',
-    time: '12-28 ' + nowTime(),
-    agent: '小林',
-    status: '待处理'
-  });
   state.feedback = 'down';
+  state.feedbackNote = document.getElementById('fb-note') ? document.getElementById('fb-note').value : '';
   closeModal();
+  logEvent('feedback_detail', { sessionId: state.currentSessionId, reason: state.feedbackReason || '' });
   render();
-  showToast('已提交问题反馈，进入“待优化问题”列表');
+  showToast('已记录反馈，会用于后续补充知识条目');
 }
 function markTransfer() {
-  var el = document.getElementById('transfer-state');
-  if (el) el.textContent = '已标记转人工（待售后专员接管）';
-  showToast('已标记转人工');
+  if (state.transferMarked) { showToast('已标记过转人工'); return; }
+  state.transferMarked = true;
+  logEvent('transfer_triggered', { sessionId: state.currentSessionId, platform: state.currentSessionMeta.platform, shop: state.currentSessionMeta.shop });
+  render();
+  showToast('已标记转人工：当前会话需人工确认');
 }
 function generateTicketDraft() {
   if (!state.sessionImported) { showToast('请先导入会话'); return; }
-  if (state.genState === 'loading' || state.genState === 'idle') return;
-  var fields = [
-    { key: 'model', label: '机型', type: 'text', required: true, value: '学伴 S6', original: '学伴 S6', ai: true, modified: false, conf: 0.98, evidence: '客户：我的学伴 S6 学习机…', evidenceIdx: 0 },
-    { key: 'fault', label: '故障类型', type: 'select', options: ['屏幕碎裂', '无法开机', '电池异常', '其他'], required: true, value: '屏幕碎裂', original: '屏幕碎裂', ai: true, modified: false, conf: 0.95, evidence: '客户：屏幕碎了', evidenceIdx: 0 },
-    { key: 'buyTime', label: '购买时间', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '', evidenceIdx: null },
-    { key: 'inWarranty', label: '是否保内', type: 'select', options: ['是', '否', '待核实'], required: true, value: '否', original: '否', ai: true, modified: false, conf: 0.86, evidence: '客户：屏幕是孩子摔的（人为损坏）', evidenceIdx: 2, confirmed: false },
-    { key: 'orderNo', label: '订单号', type: 'text', required: true, value: '', original: '', ai: false, modified: false, conf: null, evidence: '', evidenceIdx: null },
-    { key: 'plan', label: '处理方案', type: 'textarea', required: true, value: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', original: '保外更换屏幕，参考价 399 元（含人工），最终以售后检测结论为准。', ai: true, modified: false, conf: 0.9, evidence: '政策 KB-004-01 §4.1（知识库依据，非会话原文）', evidenceIdx: null }
-  ];
-  state.ticketDraft = { templateId: 'tpl-repair', fields: fields, duplicateConfirmed: false };
+  if (state.genState !== 'success') { showToast('请先生成话术与内部依据'); return; }
+  var ctx = state.draftContext || extractDraftContext(state.messages);
+  var decision = state.lastDecision || decideTicket(state.messages, ctx);
+  state.lastDecision = decision;
+  state.draftContext = ctx;
+  if (decision.decision === 'none') {
+    state.drawerOpen = false; state.ticketDraft = null; state.lastTicket = null;
+    logEvent('ticket_decision', { sessionId: state.currentSessionId, decision: 'none' });
+    render();
+    showToast('判断为无需建单，已展示判断原因');
+    return;
+  }
+  var tplId = decision.templateId || 'tpl-repair';
+  state.ticketDraft = buildTicketDraft(tplId, ctx, decision);
   state.drawerOpen = true;
   state.lastTicket = null;
+  logEvent('draft_generated', {
+    sessionId: state.currentSessionId, platform: state.currentSessionMeta.platform, shop: state.currentSessionMeta.shop,
+    templateId: tplId, decision: decision.decision
+  });
   render();
 }
 function closeDrawer() {
@@ -1462,52 +2090,53 @@ function closeDrawer() {
 }
 function submitTicket() {
   if (!state.ticketDraft) return;
-  var st = getDraftStatus(state.ticketDraft.fields);
-  if (st.missing.length) {
-    showToast('还有必填项未补充：' + st.missing.map(function (f) { return f.label; }).join('、'));
-    return;
-  }
-  if (st.unconfirmed.length) {
-    showToast('请先确认低置信度字段：' + st.unconfirmed.map(function (f) { return f.label; }).join('、'));
-    return;
-  }
-  if (st.needDup) {
-    showToast('请先勾选确认不是重复工单，再提交');
-    return;
-  }
-  var seq = String(state.tickets.filter(function (t) { return t.id.indexOf('TK-20261224-') === 0; }).length + 1).padStart(3, '0');
-  var id = 'TK-20261224-' + seq;
+  var st = getDraftStatus(state.ticketDraft);
+  if (!st.canSubmit) { showToast(st.hint); return; }
+  var d = state.ticketDraft;
+  var now = new Date();
+  var y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, '0'), day = String(now.getDate()).padStart(2, '0');
+  var id = 'TK-' + y + m + day + '-' + String(state.tickets.length + 1).padStart(3, '0');
   var fields = {};
-  var aiFields = {};
-  state.ticketDraft.fields.forEach(function (f) {
-    fields[f.label] = f.value;
-    aiFields[f.label] = (f.original != null) ? f.original : '';
-  });
-  var modified = state.ticketDraft.fields.some(function (f) { return String(f.value) !== String(f.original || ''); });
-  var ticket = {
+  d.fields.forEach(function (f) { fields[f.label] = String(f.value || '').trim(); });
+  var summaryBase = fields['故障现象'] || fields['退货原因'] || fields['换货原因'] || fields['换货诉求'] || fields['处理建议'] || '售后诉求';
+  var summary = d.templateName.replace('工单', '') + ' · ' + summaryBase;
+  var durationMs = state.sessionStartedAt ? Math.max(0, Date.now() - state.sessionStartedAt) : 0;
+  var submittedIso = now.toISOString();
+  var aiFieldsMap = {};
+  d.fields.forEach(function (f) { aiFieldsMap[f.label] = f.original || ''; });
+  var t = {
     id: id,
-    template: '售后维修工单',
-    shop: '学伴旗舰店',
+    sessionId: state.currentSessionId,
+    platform: state.currentSessionMeta.platform,
+    shop: state.currentSessionMeta.shop,
     agent: '小林',
-    time: '12-24 ' + nowTime(),
+    time: nowTime(),
+    createdAt: submittedIso,
     status: '待处理',
-    sessionId: 'S-20261223-001',
-    slaOverdue: false,
-    summary: (fields['机型'] || '') + ' · ' + (fields['故障类型'] || ''),
-    modified: modified,
+    template: d.templateName,
+    summary: summary,
     fields: fields,
-    aiFields: aiFields,
-    history: [
-      { time: '12-24 ' + nowTime(), actor: '客服 小林', action: '提交工单', note: modified ? '客服修改或补全 AI 草稿后提交' : '直接采纳 AI 草稿' },
-      { time: '12-24 ' + nowTime(), actor: '系统', action: '进入待处理', note: '' }
-    ]
+    aiFields: aiFieldsMap,
+    modified: d.fields.filter(function (f) { return f.modified; }).map(function (f) { return { label: f.label, before: f.original, after: f.value }; }),
+    history: [{ time: nowStamp(), actor: '客服 小林', action: '提交工单', note: 'AI 草稿经人工确认后提交' }],
+    operator: '客服小林',
+    returnReason: '',
+    qaResult: '',
+    feedback: '',
+    slaDue: new Date(now.getTime() + 24 * 3600 * 1000).toISOString(),
+    submittedAt: submittedIso,
+    durationMs: durationMs
   };
-  state.tickets.unshift(ticket);
-  state.lastTicket = id;
+  state.tickets.unshift(t);
+  state.lastTicket = t;
   state.drawerOpen = false;
-  state.ticketDraft = null;
+  logEvent('ticket_submitted', {
+    sessionId: state.currentSessionId, ticketId: id, templateId: d.templateId,
+    modifiedCount: t.modified.length, durationMs: durationMs,
+    platform: state.currentSessionMeta.platform, shop: state.currentSessionMeta.shop
+  });
   render();
-  showToast('工单已提交：' + id);
+  showToast('工单 ' + id + ' 已提交，可在“工单管理”查看');
 }
 
 /* ============================================================
@@ -1568,7 +2197,7 @@ function renderTickets() {
       '<td><span class="tag ' + (t.status === '已完成' ? 'ok' : (t.status === '已退回' ? 'err' : (t.status === '处理中' ? '' : 'warn'))) + '">' + esc(t.status) + '</span></td>' +
       '<td>' + esc(t.agent) + '</td>' +
       '<td>' + esc(t.time) + (isOverdueTicket(t) ? ' <span class="tag err" title="SLA 已超时">SLA 超时</span>' : '') + '</td>' +
-      '<td>' + (t.modified ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
+      '<td>' + (hasTicketModification(t) ? '<span class="tag ai">已修改 AI 草稿</span>' : '<span class="tag">直接采纳</span>') + '</td>' +
       '</tr>';
   }).join('');
   var roleSub = state.role === 'agent'
@@ -1650,7 +2279,7 @@ function buildTicketExportData() {
   var maskedHeaders = fieldKeys.map(function (k) { return /订单号|手机号|电话|地址|联系人/.test(k) ? k + '（脱敏）' : k; });
   var headers = baseHeaders.concat(maskedHeaders);
   var rows = all.map(function (t) {
-    return [t.id, t.template, t.shop, t.summary, t.status, t.agent, t.time, t.modified ? '已修改 AI 草稿' : '直接采纳 AI 草稿']
+    return [t.id, t.template, t.shop, t.summary, t.status, t.agent, t.time, hasTicketModification(t) ? '已修改 AI 草稿' : '直接采纳 AI 草稿']
       .concat(fieldKeys.map(function (k) { return maskSensitiveValue(k, (t.fields && t.fields[k] != null) ? t.fields[k] : ''); }));
   });
   var d = new Date();
@@ -1837,7 +2466,8 @@ function changeTicketStatus(id, status) {
   if (!t || t.status === status) return;
   t.status = status;
   t.history = t.history || [];
-  t.history.push({ time: '12-28 ' + nowTime(), actor: '主管 陈主管', action: '状态改为' + status, note: '' });
+  t.history.push({ time: nowStamp(), actor: '主管 陈主管', action: '状态改为' + status, note: '' });
+  logEvent('ticket_status_changed', { ticketId: id, sessionId: t.sessionId, shop: t.shop, status: status });
   render();
   state.modal = { type: 'ticket', id: id };
   renderModal();
@@ -1858,7 +2488,8 @@ function confirmReturnTicket(id) {
   t.status = '已退回';
   t.returnReason = reason;
   t.history = t.history || [];
-  t.history.push({ time: '12-28 ' + nowTime(), actor: '主管 陈主管', action: '退回工单', note: reason });
+  t.history.push({ time: nowStamp(), actor: '主管 陈主管', action: '退回工单', note: reason });
+  logEvent('ticket_returned', { ticketId: id, sessionId: t.sessionId, shop: t.shop, reason: reason });
   closeModal();
   render();
   state.modal = { type: 'ticket', id: id };
@@ -1890,11 +2521,12 @@ function resubmitTicket(id) {
   t.modified = true;
   t.history = t.history || [];
   t.history.push({
-    time: '12-28 ' + nowTime(),
+    time: nowStamp(),
     actor: '客服 小林',
     action: '修改后重新提交',
     note: changedKeys.length ? '修改字段：' + changedKeys.join('、') : '核对后未修改字段，重新提交'
   });
+  logEvent('ticket_resubmitted', { ticketId: id, sessionId: t.sessionId, shop: t.shop, changedFields: changedKeys });
   closeModal();
   render();
   showToast('工单已重新提交：' + id + '，状态回到待处理');
@@ -1982,6 +2614,7 @@ function submitQa() {
   q.scores = { accuracy: d.accuracy, basis: d.basis, ticket: d.ticket, transfer: d.transfer };
   q.comment = d.comment || '';
   q.status = 'done';
+  logEvent('qa_scored', { sessionId: q.id, shop: q.shop, ticketId: q.ticket, transferResult: d.transfer });
   render();
   showToast('已提交评分：' + q.id);
 }
@@ -1989,31 +2622,145 @@ function submitQa() {
 /* ============================================================
    页面：指标看板
 ============================================================ */
+function percentile(values, p) {
+  if (!values.length) return null;
+  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  if (sorted.length === 1) return sorted[0];
+  var idx = (sorted.length - 1) * p;
+  var lo = Math.floor(idx), hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+function fmtDuration(ms) {
+  if (ms == null) return '—';
+  var s = Math.round(ms / 1000);
+  if (s < 60) return s + '秒';
+  var m = Math.floor(s / 60), sec = s % 60;
+  if (m < 60) return m + '分' + String(sec).padStart(2, '0') + '秒';
+  var h = Math.floor(m / 60);
+  return h + '小时' + (m % 60) + '分';
+}
+function ticketHasReturn(t) {
+  if (t.status === '已退回') return true;
+  return (t.history || []).some(function (h) {
+    var text = typeof h === 'string' ? h : ((h.action || '') + ' ' + (h.note || ''));
+    return /退回/.test(text);
+  });
+}
+function hasTicketModification(t) {
+  if (t.modified === true) return true;
+  if (Array.isArray(t.modified)) return t.modified.length > 0;
+  return false;
+}
+function isTicketOnceCorrect(t) {
+  if (t.status !== '已完成') return false;
+  if (ticketHasReturn(t)) return false;
+  if (t.qaResult === '不通过' || t.qaResult === 'fail') return false;
+  if (hasTicketModification(t)) return false;
+  return true;
+}
+function eventLabel(e) {
+  var map = {
+    session_import: '导入会话', script_generated: '生成话术', script_copied: '复制话术',
+    draft_generated: '生成工单草稿', field_modified: '人工修改字段', ticket_submitted: '提交工单',
+    ticket_returned: '退回工单', ticket_resubmitted: '退回后重新提交', ticket_status_changed: '修改工单状态', qa_scored: '质检抽检',
+    transfer_triggered: '标记转人工', feedback_given: '话术反馈', feedback_detail: '反馈详情',
+    ticket_decision: '建单判断', decision_overridden: '人工覆盖建单'
+  };
+  return map[e.type] || e.type;
+}
+function eventDetail(e) {
+  if (e.type === 'field_modified') return (e.field || '') + '：' + String(e.before || '（空）') + ' → ' + String(e.after || '（空）');
+  if (e.type === 'ticket_submitted') return (e.ticketId || '') + (e.durationMs != null ? ' · 处理 ' + fmtDuration(e.durationMs) : '');
+  if (e.type === 'draft_generated') return (e.templateId || '') + ' · ' + (e.decision || '');
+  if (e.type === 'ticket_returned') return (e.ticketId || '') + (e.reason ? ' · ' + e.reason : '');
+  if (e.type === 'ticket_resubmitted') return e.ticketId || '';
+  if (e.type === 'qa_scored') return (e.sessionId || '') + (e.transferResult ? ' · 转人工判定：' + e.transferResult : '');
+  if (e.type === 'session_import') return (e.shop || '') + (e.platform ? ' · ' + e.platform : '');
+  if (e.type === 'script_generated' || e.type === 'script_copied') return (e.shop || '') + (e.decision ? ' · ' + e.decision : '');
+  if (e.type === 'transfer_triggered') return e.shop || '';
+  if (e.type === 'feedback_given') return e.sessionId || '';
+  if (e.type === 'feedback_detail') return (e.sessionId || '') + (e.reason ? ' · ' + e.reason : '');
+  return e.shop || e.sessionId || '';
+}
+function computeDashboardMetrics() {
+  var events = state.events || [];
+  var tickets = state.tickets || [];
+  var gen = {}, cop = {}, genByShop = {}, copByShop = {};
+  events.forEach(function (e) {
+    if (e.type === 'script_generated') {
+      var k = e.sessionId || 'unknown';
+      if (!gen[k]) { gen[k] = true; if (e.shop) genByShop[e.shop] = (genByShop[e.shop] || 0) + 1; }
+    }
+    if (e.type === 'script_copied') {
+      var kc = e.sessionId || 'unknown';
+      if (!cop[kc]) { cop[kc] = true; if (e.shop) copByShop[e.shop] = (copByShop[e.shop] || 0) + 1; }
+    }
+  });
+  var genCount = Object.keys(gen).length, copCount = Object.keys(cop).length;
+  var reviewed = tickets.filter(function (t) { return t.status === '已完成' && !ticketHasReturn(t); });
+  var onceCorrect = tickets.filter(isTicketOnceCorrect);
+  var durations = tickets.filter(function (t) { return t.submittedAt && typeof t.durationMs === 'number' && t.durationMs >= 0; }).map(function (t) { return t.durationMs; });
+  var transferEvents = events.filter(function (e) { return e.type === 'transfer_triggered'; });
+  var qaRawList = (state.qaList || []).filter(function (r) { return r.scores && r.scores.transfer; }).map(function (r) { return r.scores.transfer; });
+  var qaNotApplicable = qaRawList.filter(function (x) { return x === '不适用'; }).length;
+  var qaList = qaRawList.filter(function (x) { return x === '合理' || x === '不合理'; });
+  var qaPass = qaList.filter(function (x) { return x === '合理'; }).length;
+  return {
+    events: events, tickets: tickets,
+    genCount: genCount, copCount: copCount, copyRate: genCount ? copCount / genCount : null,
+    reviewedCount: reviewed.length, onceCount: onceCorrect.length,
+    onceRate: reviewed.length ? onceCorrect.length / reviewed.length : null,
+    durations: durations, ahtP50: percentile(durations, 0.5), ahtP90: percentile(durations, 0.9),
+    transferCount: transferEvents.length, qaList: qaList, qaPass: qaPass, qaNotApplicable: qaNotApplicable,
+    qaRate: qaList.length ? qaPass / qaList.length : null,
+    genByShop: genByShop, copByShop: copByShop
+  };
+}
 function renderDashboard() {
-  return '<div class="page-head"><div><h1>指标看板</h1><div class="page-sub">面向售后主管与质检的汇总视图。当前为示例数据，用于展示指标口径与信息层级。</div></div>' +
-    '<div class="head-actions"><span class="tag">示例数据</span><select class="select" style="width:150px;" onchange="showToast(\'原型仅展示示例时间范围\')"><option>最近 7 天</option><option>最近 30 天</option></select></div></div>' +
+  var m = computeDashboardMetrics();
+  var copyVal = m.copyRate == null ? '暂无数据' : Math.round(m.copyRate * 100) + '%';
+  var onceVal = m.onceRate == null ? '暂无数据' : Math.round(m.onceRate * 100) + '%';
+  var ahtVal = m.ahtP50 == null ? '暂无数据' : fmtDuration(m.ahtP50);
+  var qaVal = m.qaRate == null ? '暂无数据' : Math.round(m.qaRate * 100) + '%';
+  var shopSet = ['学伴旗舰店', '学伴专卖店', '学伴官方店'];
+  m.tickets.forEach(function (t) { if (t.shop && shopSet.indexOf(t.shop) === -1) shopSet.push(t.shop); });
+  m.events.forEach(function (e) { if (e.shop && shopSet.indexOf(e.shop) === -1) shopSet.push(e.shop); });
+  var shopRows = shopSet.map(function (shop) {
+    var ts = m.tickets.filter(function (t) { return t.shop === shop; });
+    var rv = ts.filter(function (t) { return t.status === '已完成' && !ticketHasReturn(t); });
+    var oc = ts.filter(isTicketOnceCorrect);
+    var returned = ts.filter(ticketHasReturn).length;
+    var gen = m.genByShop[shop] || 0, cop = m.copByShop[shop] || 0;
+    var tr = m.events.filter(function (e) { return e.type === 'transfer_triggered' && e.shop === shop; }).length;
+    return '<tr><td>' + esc(shop) + '</td><td>' + ts.length + '</td><td>' + rv.length + '</td><td>' +
+      (rv.length ? Math.round(oc.length / rv.length * 100) + '%（' + oc.length + '/' + rv.length + '）' : '暂无数据') + '</td><td>' + returned + '</td><td>' +
+      gen + '</td><td>' + (gen ? Math.round(cop / gen * 100) + '%（' + cop + '/' + gen + '）' : '暂无数据') + '</td><td>' + tr + '</td></tr>';
+  }).join('');
+  var recent = m.events.slice().sort(function (a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); }).slice(0, 12);
+  var eventRows = recent.length ? recent.map(function (e) {
+    var ts = e.displayTime || (e.ts ? String(e.ts).slice(5, 16).replace('T', ' ') : '');
+    return '<div class="event-row"><span class="small muted" style="width:78px;flex-shrink:0;">' + esc(ts) + '</span><span class="tag" style="font-size:10px;">' + esc(eventLabel(e)) + '</span><span class="small" style="flex:1;">' + esc(eventDetail(e)) + '</span></div>';
+  }).join('') : '<div class="empty-box">暂无操作事件。在工作台完成“加载场景 → 生成话术 → 复制话术 → 生成草稿 → 提交工单”，这里会实时出现事件。</div>';
+
+  return '<div class="page-head"><div><h1>指标看板</h1><div class="page-sub">由工作台操作事件与工单数据实时计算；没有样本的指标显示“暂无数据”并标注样本量，不用写死的示例百分比。</div></div>' +
+    '<div class="head-actions"><span class="tag">事件驱动 · 实时计算</span><span class="tag">事件 ' + m.events.length + ' 条 · 工单 ' + m.tickets.length + ' 张</span></div></div>' +
+    '<div class="alert mt8"><div class="small"><b>指标口径：</b>复制率 = 已复制话术会话数 ÷ 已生成话术会话数（作为话术采纳代理指标，尚未接入线上真实采纳埋点）；工单一次填对率 = 已完成审核且未退回、未人工修改关键字段的工单数 ÷ 已完成审核工单数（排除已退回）；AHT = 会话导入到工单提交的耗时，展示 P50/P90；转人工准确率先展示人工抽检合理率，召回率/误转率需独立标注样本后再统计。</div></div>' +
     '<div class="metric-grid">' +
-    '<div class="metric-card"><div class="metric-label">话术采纳率</div><div class="metric-value">68%</div><div class="metric-foot"><span class="up">目标 ≥ 60%</span> · 直接采纳 51% / 编辑后 17%</div></div>' +
-    '<div class="metric-card"><div class="metric-label">工单一次填对率</div><div class="metric-value">78%</div><div class="metric-foot"><span class="up">目标 ≥ 75%</span> · 32 单中 7 单被修改或退回</div></div>' +
-    '<div class="metric-card"><div class="metric-label">平均处理时长（AHT）</div><div class="metric-value">4:12<small> / 分钟</small></div><div class="metric-foot">P50 3:40 · P90 7:05 · 目标 ≤ 5:00</div></div>' +
-    '<div class="metric-card"><div class="metric-label">转人工准确率</div><div class="metric-value">92%</div><div class="metric-foot">误转率 6% · 目标召回 ≥ 90%</div></div>' +
+    '<div class="metric-card"><div class="metric-label">话术复制率（采纳代理）</div><div class="metric-value">' + copyVal + '</div><div class="metric-foot">已复制 <b>' + m.copCount + '</b> / 已生成 <b>' + m.genCount + '</b> 个会话' + (m.genCount ? '' : ' · 暂无样本') + '</div></div>' +
+    '<div class="metric-card"><div class="metric-label">工单一次填对率</div><div class="metric-value">' + onceVal + '</div><div class="metric-foot">样本：已完成审核 <b>' + m.reviewedCount + '</b> 单（排除退回）· 一次填对 <b>' + m.onceCount + '</b> 单</div></div>' +
+    '<div class="metric-card"><div class="metric-label">平均处理时长（AHT）</div><div class="metric-value">' + ahtVal + '</div><div class="metric-foot">' + (m.durations.length ? 'P50 ' + fmtDuration(m.ahtP50) + ' · P90 ' + fmtDuration(m.ahtP90) + ' · 样本 ' + m.durations.length + ' 单（导入→提交）' : '暂无样本：需完成一次工单提交后计算 P50/P90') + '</div></div>' +
+    '<div class="metric-card"><div class="metric-label">转人工合理率（人工抽检）</div><div class="metric-value">' + qaVal + '</div><div class="metric-foot">人工抽检合理 <b>' + m.qaPass + '</b> / <b>' + m.qaList.length + '</b> 单' + (m.qaNotApplicable ? '（另有 ' + m.qaNotApplicable + ' 条不适用）' : '') + '；召回率/误转率需独立标注样本；当前转人工触发 <b>' + m.transferCount + '</b> 次</div></div>' +
     '</div>' +
     '<div class="dash-cols">' +
-    '<section class="panel"><div class="panel-head"><span>按店铺对比</span><span class="small muted">四项核心指标</span></div>' +
-    '<div class="scroll-x"><table class="grid"><thead><tr><th>店铺</th><th>话术采纳率</th><th>一次填对率</th><th>AHT</th><th>转人工准确率</th><th>AI 草稿字段准确率</th></tr></thead><tbody>' +
-    '<tr><td>学伴旗舰店</td><td>71%</td><td>80%</td><td>3:58</td><td>94%</td><td>89%</td></tr>' +
-    '<tr><td>学伴专卖店</td><td>64%</td><td>75%</td><td>4:31</td><td>90%</td><td>84%</td></tr>' +
-    '<tr><td>学伴官方店</td><td>66%</td><td>77%</td><td>4:20</td><td>91%</td><td>86%</td></tr>' +
-    '</tbody></table></div></section>' +
-    '<section class="panel"><div class="panel-head"><span>质量结构</span><span class="small muted">工单一次填对率</span></div><div class="panel-body">' +
-    '<div class="bar-row"><span>直接采纳 AI 草稿</span><div class="bar-track"><div class="bar-fill" style="width:62%"></div></div><span>62%</span></div>' +
-    '<div class="bar-row"><span>客服补充后提交</span><div class="bar-track"><div class="bar-fill" style="width:16%"></div></div><span>16%</span></div>' +
-    '<div class="bar-row"><span>提交后被修改</span><div class="bar-track"><div class="bar-fill" style="width:14%"></div></div><span>14%</span></div>' +
-    '<div class="bar-row"><span>被退回或作废</span><div class="bar-track"><div class="bar-fill" style="width:8%"></div></div><span>8%</span></div>' +
-    '<div class="small muted mt12">口径：工单一次填对率 = 首次提交后未被退回、关键字段未被修改的工单数 ÷ 提交工单总数。</div>' +
-    '</div></section></div>' +
+    '<section class="panel"><div class="panel-head"><span>按店铺对比（实时派生）</span><span class="small muted">工单数与事件口径</span></div>' +
+    '<div class="scroll-x"><table class="grid"><thead><tr><th>店铺</th><th>工单数</th><th>已完成审核</th><th>一次填对率</th><th>退回单数</th><th>话术生成</th><th>复制率</th><th>转人工</th></tr></thead><tbody>' +
+    shopRows + '</tbody></table></div>' +
+    '<div class="panel-body"><div class="small muted">说明：一次填对率只统计“已完成审核”工单且排除已退回；人工修改过字段或草稿退回后重新提交的工单不计为一次填对。新提交工单在“工单管理”完成审核后才会进入分母。</div></div></section>' +
+    '<section class="panel"><div class="panel-head"><span>最近操作事件</span><span class="small muted">最多展示 12 条</span></div><div class="panel-body">' + eventRows + '</div></section></div>' +
     renderDashboardGaps();
 }
+
 function renderDashboardGaps() {
   var list = state.knowledgeGaps.slice().sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
   var rows = list.map(function (g) {
