@@ -61,6 +61,3 @@
 3. 后端实现会话导入、知识检索与话术生成、工单草稿抽取、工单提交、配置管理与指标接口。
 4. 前后端联调、自动化测试、部署并补充演示脚本。
 
-## 相关项目
-
-- 学习机售后会话 AI 辅助提单系统：https://github.com/shelter714/learning-machine-ticket-assistant
