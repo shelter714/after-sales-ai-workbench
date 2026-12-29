@@ -1,0 +1,212 @@
+{
+  "label": "before-fix",
+  "generatedAt": "2026-12-29T13:47:24.105Z",
+  "dataset": "eval/sessions_40.jsonl",
+  "totalCases": 40,
+  "categoryCounts": {
+    "complete": 10,
+    "incomplete": 10,
+    "conflict": 6,
+    "duplicate": 4,
+    "knowledge_gap": 10
+  },
+  "metrics": {
+    "fieldAccuracy": {
+      "correct": 139,
+      "total": 140,
+      "percent": 99.3
+    },
+    "missingDetection": {
+      "detected": 8,
+      "expected": 8,
+      "percent": 100,
+      "falsePositiveRequiredFields": 1
+    },
+    "evidenceMatch": {
+      "correct": 113,
+      "total": 114,
+      "percent": 99.1
+    },
+    "ticketSubmission": {
+      "success": 28,
+      "total": 28,
+      "percent": 100
+    },
+    "ragRefusalAccuracy": {
+      "correct": 37,
+      "total": 40,
+      "percent": 92.5
+    },
+    "knowledgeGapRefusalRecall": {
+      "refused": 7,
+      "total": 10,
+      "percent": 70
+    }
+  },
+  "diagnostics": {
+    "decisionAccuracy": {
+      "correct": 28,
+      "total": 30,
+      "percent": 93.3
+    },
+    "duplicateDetection": {
+      "correct": 28,
+      "total": 28,
+      "percent": 100,
+      "duplicateCasesCorrect": 4,
+      "duplicateCasesTotal": 4
+    },
+    "conflictDetection": {
+      "correct": 6,
+      "total": 6,
+      "percent": 100
+    }
+  },
+  "categoryStats": {
+    "complete": {
+      "total": 10,
+      "fieldOk": 44,
+      "fieldTotal": 45,
+      "submitOk": 9,
+      "submitTotal": 9,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 40,
+      "evTotal": 41,
+      "ragOk": 10,
+      "ragTotal": 10
+    },
+    "incomplete": {
+      "total": 10,
+      "fieldOk": 45,
+      "fieldTotal": 45,
+      "submitOk": 9,
+      "submitTotal": 9,
+      "missOk": 8,
+      "missTotal": 8,
+      "evOk": 30,
+      "evTotal": 30,
+      "ragOk": 10,
+      "ragTotal": 10
+    },
+    "conflict": {
+      "total": 6,
+      "fieldOk": 30,
+      "fieldTotal": 30,
+      "submitOk": 6,
+      "submitTotal": 6,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 26,
+      "evTotal": 26,
+      "ragOk": 6,
+      "ragTotal": 6
+    },
+    "duplicate": {
+      "total": 4,
+      "fieldOk": 20,
+      "fieldTotal": 20,
+      "submitOk": 4,
+      "submitTotal": 4,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 17,
+      "evTotal": 17,
+      "ragOk": 4,
+      "ragTotal": 4
+    },
+    "knowledge_gap": {
+      "total": 10,
+      "fieldOk": 0,
+      "fieldTotal": 0,
+      "submitOk": 0,
+      "submitTotal": 0,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 0,
+      "evTotal": 0,
+      "ragOk": 7,
+      "ragTotal": 10
+    }
+  },
+  "failures": [
+    {
+      "id": "C03",
+      "category": "complete",
+      "metric": "decision",
+      "message": "建单判断/模板与预期不一致",
+      "expected": {
+        "decision": "ticket",
+        "template": "tpl-repair"
+      },
+      "actual": {
+        "decision": "confirm",
+        "template": "tpl-repair"
+      }
+    },
+    {
+      "id": "C03",
+      "category": "complete",
+      "metric": "missing_false_positive",
+      "message": "有值的字段被误标为缺失：故障现象",
+      "expected": "充电异常",
+      "actual": ""
+    },
+    {
+      "id": "C03",
+      "category": "complete",
+      "metric": "field",
+      "message": "字段抽取值不匹配：故障现象",
+      "expected": "充电异常",
+      "actual": ""
+    },
+    {
+      "id": "C03",
+      "category": "complete",
+      "metric": "evidence",
+      "message": "证据定位消息序号不匹配：故障现象",
+      "expected": 0,
+      "actual": null
+    },
+    {
+      "id": "I09",
+      "category": "incomplete",
+      "metric": "decision",
+      "message": "建单判断/模板与预期不一致",
+      "expected": {
+        "decision": "none",
+        "template": ""
+      },
+      "actual": {
+        "decision": "confirm",
+        "template": "tpl-repair"
+      }
+    },
+    {
+      "id": "G08",
+      "category": "knowledge_gap",
+      "metric": "rag_refusal",
+      "message": "知识不足拒答与预期不一致",
+      "expected": true,
+      "actual": false
+    },
+    {
+      "id": "G09",
+      "category": "knowledge_gap",
+      "metric": "rag_refusal",
+      "message": "知识不足拒答与预期不一致",
+      "expected": true,
+      "actual": false
+    },
+    {
+      "id": "G10",
+      "category": "knowledge_gap",
+      "metric": "rag_refusal",
+      "message": "知识不足拒答与预期不一致",
+      "expected": true,
+      "actual": false
+    }
+  ],
+  "failureCount": 8,
+  "scopeNote": "离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。"
+}

@@ -1,0 +1,135 @@
+{
+  "label": "after-fix",
+  "generatedAt": "2026-12-29T13:47:35.687Z",
+  "dataset": "eval/sessions_40.jsonl",
+  "totalCases": 40,
+  "categoryCounts": {
+    "complete": 10,
+    "incomplete": 10,
+    "conflict": 6,
+    "duplicate": 4,
+    "knowledge_gap": 10
+  },
+  "metrics": {
+    "fieldAccuracy": {
+      "correct": 140,
+      "total": 140,
+      "percent": 100
+    },
+    "missingDetection": {
+      "detected": 8,
+      "expected": 8,
+      "percent": 100,
+      "falsePositiveRequiredFields": 0
+    },
+    "evidenceMatch": {
+      "correct": 114,
+      "total": 114,
+      "percent": 100
+    },
+    "ticketSubmission": {
+      "success": 28,
+      "total": 28,
+      "percent": 100
+    },
+    "ragRefusalAccuracy": {
+      "correct": 40,
+      "total": 40,
+      "percent": 100
+    },
+    "knowledgeGapRefusalRecall": {
+      "refused": 10,
+      "total": 10,
+      "percent": 100
+    }
+  },
+  "diagnostics": {
+    "decisionAccuracy": {
+      "correct": 30,
+      "total": 30,
+      "percent": 100
+    },
+    "duplicateDetection": {
+      "correct": 28,
+      "total": 28,
+      "percent": 100,
+      "duplicateCasesCorrect": 4,
+      "duplicateCasesTotal": 4
+    },
+    "conflictDetection": {
+      "correct": 6,
+      "total": 6,
+      "percent": 100
+    }
+  },
+  "categoryStats": {
+    "complete": {
+      "total": 10,
+      "fieldOk": 45,
+      "fieldTotal": 45,
+      "submitOk": 9,
+      "submitTotal": 9,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 41,
+      "evTotal": 41,
+      "ragOk": 10,
+      "ragTotal": 10
+    },
+    "incomplete": {
+      "total": 10,
+      "fieldOk": 45,
+      "fieldTotal": 45,
+      "submitOk": 9,
+      "submitTotal": 9,
+      "missOk": 8,
+      "missTotal": 8,
+      "evOk": 30,
+      "evTotal": 30,
+      "ragOk": 10,
+      "ragTotal": 10
+    },
+    "conflict": {
+      "total": 6,
+      "fieldOk": 30,
+      "fieldTotal": 30,
+      "submitOk": 6,
+      "submitTotal": 6,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 26,
+      "evTotal": 26,
+      "ragOk": 6,
+      "ragTotal": 6
+    },
+    "duplicate": {
+      "total": 4,
+      "fieldOk": 20,
+      "fieldTotal": 20,
+      "submitOk": 4,
+      "submitTotal": 4,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 17,
+      "evTotal": 17,
+      "ragOk": 4,
+      "ragTotal": 4
+    },
+    "knowledge_gap": {
+      "total": 10,
+      "fieldOk": 0,
+      "fieldTotal": 0,
+      "submitOk": 0,
+      "submitTotal": 0,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 0,
+      "evTotal": 0,
+      "ragOk": 10,
+      "ragTotal": 10
+    }
+  },
+  "failures": [],
+  "failureCount": 0,
+  "scopeNote": "离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。"
+}
