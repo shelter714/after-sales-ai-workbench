@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>售后 AI 工单辅助工作台 · 低保真原型 v0.7</title>
+<title>售后 AI 工单辅助工作台 · 低保真原型 v0.8</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -512,7 +512,7 @@
   <header class="topbar">
     <div class="logo-box">▦</div>
     <div class="brand-name">售后 AI 工单辅助工作台</div>
-    <span class="wire-badge">低保真原型 v0.7 · RAG 联调与口径校准</span>
+    <span class="wire-badge">低保真原型 v0.8 · 建单判断修复</span>
     <div class="top-spacer"></div>
     <div class="top-field">
       <span>店铺</span>
@@ -827,15 +827,16 @@ function msgEvidence(idx, text) {
 }
 function detectFaultFromText(text) {
   var t = String(text || '').replace(/没坏|没有坏|未损坏|没问题|完好/g, '');
-  if (/(摔碎|摔坏|碎了|碎裂|碎屏|屏幕裂|屏裂)/.test(t)) return '屏幕碎裂';
+  if (/(摔碎|摔坏|摔裂|屏幕.{0,3}(?:裂|碎)|碎了|碎裂|碎屏|屏幕裂|屏裂)/.test(t)) return '屏幕碎裂';
   if (/(闪屏|屏幕.{0,4}闪|有点闪)/.test(t)) return '屏幕闪屏';
   if (/(花屏|亮线)/.test(t)) return '屏幕花屏/亮线';
   if (/(黑屏)/.test(t)) return '黑屏';
   if (/(开不了机|无法开机|开不了)/.test(t)) return '无法开机';
-  if (/(充不进|充不了电|充不上电|充电异常|无法充电|不能充电|充电没反应|不充电)/.test(t)) return '充电异常';
-  if (/(电池.{0,6}(不耐用|掉电|异常|鼓包)|鼓包)/.test(t)) return '电池异常';
+  if (/(充不进|充不了电|充不上电|充电异常|无法充电|不能充电|充电没反应|不充电|插上充电器.{0,6}(?:没反应|无反应)|充电器.{0,6}(?:没反应|无反应))/.test(t)) return '充电异常';
+  if (/(电池.{0,8}(不耐用|掉电|耗电|异常|鼓包|不耐电)|鼓包)/.test(t)) return '电池异常';
   if (/(进水|进液|受潮)/.test(t)) return '进液/进水';
   if (/(死机|卡死)/.test(t)) return '死机';
+  if (/(屏幕.{0,4}(?:有点问题|有问题|异常|不正常))/.test(t)) return '设备故障（待细问）';
   if (/(坏了|故障)/.test(t)) return '设备故障（待细问）';
   return '';
 }
@@ -849,6 +850,33 @@ function normalizeDuration(raw) {
   var y = raw.match(/(\d+)\s*年/);
   if (y) return '约' + y[1] + '年';
   return raw || '';
+}
+function hasCorrectionCue(messages, idx) {
+  var m = messages && messages[idx];
+  var text = m && m.sender === 'customer' ? String(m.text || '') : '';
+  return /(不对|写错|说错|改一下|改成|改为|更正|纠正|其实是|应该是|记错了|弄错了|填错|报错|修正)/.test(text);
+}
+function conflictTypeLabel(type) {
+  return type === 'explicit_correction' ? '明确纠正' : '未确认矛盾';
+}
+function buildConflictHistory(items) {
+  return (items || []).map(function (x) {
+    return { value: x.value, idx: x.idx, evidence: msgEvidence(x.idx, x.text), text: x.text || '' };
+  });
+}
+function conflictMeta(uniq, last, messages, label, valuePrefix) {
+  var conflict = uniq.length > 1;
+  if (!conflict || !last) {
+    return { conflict: false, conflictType: '', conflictNote: '', history: [], originalValue: last ? last.value : '', newValue: last ? last.value : '' };
+  }
+  var type = hasCorrectionCue(messages, last.idx) ? 'explicit_correction' : 'unconfirmed_conflict';
+  var vals = uniq.map(function (x) { return (valuePrefix || '') + x.value; }).join('、');
+  var extra = type === 'explicit_correction' ? '客户最新表述包含纠正信号，已采用最新值。' : '客户最新表述未明确纠正旧值，按未确认矛盾处理。';
+  return {
+    conflict: true, conflictType: type, history: buildConflictHistory(uniq),
+    originalValue: uniq[0].value, newValue: last.value,
+    conflictNote: label + '在会话中出现多个不同值：' + vals + '；已暂采用最新值（第 ' + (last.idx + 1) + ' 条消息），' + extra + '请人工核对确认。'
+  };
 }
 function extractDraftContext(messages) {
   var customer = [];
@@ -885,11 +913,17 @@ function extractDraftContext(messages) {
   if (!modelMatches.length) modelMatches = collect(/(?:^|[^A-Za-z0-9])(S[356])(?:[^A-Za-z0-9]|$)/gi);
   var modelValues = uniqueBy(modelMatches.map(function (x) { return { value: x.value.toUpperCase(), idx: x.idx, text: x.text }; }));
   var modelLast = modelMatches.length ? modelMatches[modelMatches.length - 1] : null;
+  var modelLastNorm = modelLast ? { value: modelLast.value.toUpperCase(), idx: modelLast.idx, text: modelLast.text } : null;
+  var modelConflict = conflictMeta(modelValues, modelLastNorm, messages, '机型', '学伴 ');
   var model = {
     value: modelLast ? ('学伴 ' + modelLast.value.toUpperCase()) : '',
     idx: modelLast ? modelLast.idx : null,
-    conflict: modelValues.length > 1,
-    conflictNote: modelValues.length > 1 ? '会话中出现多个机型：' + modelValues.map(function (x) { return '学伴 ' + x.value; }).join('、') + '，已采用最新提及值，请人工确认。' : '',
+    conflict: modelConflict.conflict,
+    conflictType: modelConflict.conflictType,
+    conflictNote: modelConflict.conflictNote,
+    conflictHistory: modelConflict.history,
+    originalValue: modelConflict.originalValue ? ('学伴 ' + modelConflict.originalValue) : '',
+    newValue: modelConflict.newValue ? ('学伴 ' + modelConflict.newValue) : '',
     evidence: modelLast ? msgEvidence(modelLast.idx, modelLast.text) : '会话中未提及'
   };
 
@@ -899,28 +933,47 @@ function extractDraftContext(messages) {
   var orderValues = uniqueBy(orderMatches);
   var orderLast = orderMatches.length ? orderMatches[orderMatches.length - 1] : null;
   var orderMentionIdx = findMsgIdx(messages, /订单号|订单编号/);
+  var orderConflict = conflictMeta(orderValues, orderLast, messages, '订单号');
   var order = {
     value: orderLast ? orderLast.value.toUpperCase() : '',
     idx: orderLast ? orderLast.idx : orderMentionIdx,
-    conflict: orderValues.length > 1,
-    conflictNote: orderValues.length > 1 ? '会话中出现多个订单号：' + orderValues.map(function (x) { return x.value; }).join('、') + '，已采用最新值，请人工确认。' : '',
+    conflict: orderConflict.conflict,
+    conflictType: orderConflict.conflictType,
+    conflictNote: orderConflict.conflictNote,
+    conflictHistory: orderConflict.history,
+    originalValue: orderConflict.originalValue ? String(orderConflict.originalValue).toUpperCase() : '',
+    newValue: orderConflict.newValue ? String(orderConflict.newValue).toUpperCase() : '',
     missingNote: (!orderLast && orderMentionIdx != null) ? '客户提到订单号但尚未提供完整编号' : '',
     evidence: orderLast ? msgEvidence(orderLast.idx, orderLast.text) : (orderMentionIdx != null ? msgEvidence(orderMentionIdx, messages[orderMentionIdx].text) : '会话中未提及')
   };
 
-  // 购买时间（明确日期优先；口语时长标为待核实）
-  var purchase = { value: '', idx: null, needsConfirm: false, evidence: '会话中未提及', note: '' };
+  // 购买时间（明确日期优先；口语时长标为待核实；多个不同日期保留原值、新值和来源）
+  var purchase = { value: '', idx: null, needsConfirm: false, conflict: false, conflictType: '', conflictNote: '', conflictHistory: [], originalValue: '', newValue: '', evidence: '会话中未提及', note: '' };
+  var purchaseItems = [];
   customer.forEach(function (m) {
-    var dateMatch = m.text.match(/(\d{4}\s*[年\-\/.]\s*\d{1,2}\s*[月\-\/.]\s*\d{1,2}\s*日?)/);
-    if (dateMatch) {
-      purchase = { value: dateMatch[1].replace(/\s+/g, ''), idx: m.idx, needsConfirm: false, evidence: msgEvidence(m.idx, m.text) };
+    var dateRe = /(\d{4}\s*[年\-\/.]\s*\d{1,2}\s*[月\-\/.]\s*\d{1,2}\s*日?)/g;
+    var dm;
+    while ((dm = dateRe.exec(m.text)) !== null) {
+      purchaseItems.push({ value: dm[1].replace(/\s+/g, ''), idx: m.idx, text: m.text });
     }
   });
-  if (!purchase.value) {
+  if (purchaseItems.length) {
+    var purchaseUnique = uniqueBy(purchaseItems);
+    var purchaseLast = purchaseItems[purchaseItems.length - 1];
+    var purchaseConflict = conflictMeta(purchaseUnique, purchaseLast, messages, '购买时间');
+    purchase = {
+      value: purchaseLast.value, idx: purchaseLast.idx, needsConfirm: purchaseConflict.conflict,
+      conflict: purchaseConflict.conflict, conflictType: purchaseConflict.conflictType,
+      conflictNote: purchaseConflict.conflictNote, conflictHistory: purchaseConflict.history,
+      originalValue: purchaseConflict.originalValue, newValue: purchaseConflict.newValue,
+      evidence: msgEvidence(purchaseLast.idx, purchaseLast.text),
+      note: purchaseConflict.conflict ? '会话中购买时间存在多个不同日期，已暂采用最新值，需人工确认' : ''
+    };
+  } else {
     customer.forEach(function (m) {
       var rel = m.text.match(/(?:买了|购买|购入|用了|买来)(?:大概|大约|差不多|快|将近)?\s*(一年半|半年|一年|几个月|\d+\s*个?\s*月|\d+\s*年)/);
       if (rel) {
-        purchase = { value: '客户自述' + normalizeDuration(rel[1]) + '（待核实具体日期）', idx: m.idx, needsConfirm: true, evidence: msgEvidence(m.idx, m.text), note: '客户只说了大致时长，需核对订单签收日期' };
+        purchase = { value: '客户自述' + normalizeDuration(rel[1]) + '（待核实具体日期）', idx: m.idx, needsConfirm: true, conflict: false, conflictType: '', conflictNote: '', conflictHistory: [], originalValue: '', newValue: '', evidence: msgEvidence(m.idx, m.text), note: '客户只说了大致时长，需核对订单签收日期' };
       }
     });
   }
@@ -952,11 +1005,16 @@ function extractDraftContext(messages) {
   });
   var faultUniq = uniqueBy(faultItems);
   var faultLast = faultItems.length ? faultItems[faultItems.length - 1] : null;
+  var faultConflict = conflictMeta(faultUniq, faultLast, messages, '故障现象');
   var fault = {
     value: faultLast ? faultLast.value : '',
     idx: faultLast ? faultLast.idx : null,
-    conflict: faultUniq.length > 1,
-    conflictNote: faultUniq.length > 1 ? '会话中出现多个故障描述：' + faultUniq.map(function (x) { return x.value; }).join('、') + '，已采用最新描述，请人工确认。' : '',
+    conflict: faultConflict.conflict,
+    conflictType: faultConflict.conflictType,
+    conflictNote: faultConflict.conflictNote,
+    conflictHistory: faultConflict.history,
+    originalValue: faultConflict.originalValue,
+    newValue: faultConflict.newValue,
     evidence: faultLast ? msgEvidence(faultLast.idx, faultLast.text) : '会话中未提及'
   };
 
@@ -987,8 +1045,8 @@ function extractDraftContext(messages) {
     evidence: exchangeReason ? '客户自述换货原因，待确认是否符合换货条件' : '会话中未提及'
   };
   var exchangeRequestMeta = {
-    value: /换新机|换一台新的|换个新的/.test(full) ? '更换同型号新机（待确认）' : (/换货|换新|换一台|换机/.test(full) ? '更换同型号商品（待确认）' : ''),
-    idx: findMsgIdx(messages, /换货|换新|换一台|换机/),
+    value: /换新机|换一台新的|换个新的/.test(full) ? '更换同型号新机（待确认）' : (/换货|换新|换一台|换机|想换|要换|只换|能不能换|可以换吗|能换吗/.test(full) ? '更换同型号商品（待确认）' : ''),
+    idx: findMsgIdx(messages, /换货|换新|换一台|换机|想换|要换|只换|能不能换|可以换吗|能换吗/),
     needsConfirm: true, evidence: '客户表达换货意向，具体诉求需客服确认'
   };
 
@@ -1002,44 +1060,142 @@ function extractDraftContext(messages) {
 function makeDecision(decision, templateId, title, reason, evidenceIdx) {
   return { decision: decision, templateId: templateId, title: title, reason: reason, evidenceIdx: evidenceIdx == null ? null : evidenceIdx };
 }
+var INTENT_LABELS = { refund: '退货', exchange: '换货', repair: '维修/检测' };
+var INTENT_TEMPLATES = { refund: 'tpl-refund', exchange: 'tpl-exchange', repair: 'tpl-repair' };
+var INTENT_PATTERNS = {
+  refund: /退货|退款|退掉|退回去|退了|退吧|申请退|想退|要退|不退|能不能退|可以退吗|能退吗|退吗|退换/,
+  exchange: /换货|换新|换一台|换台|换个(?!屏|电池|主板|壳|充电器)|换机|想换|要换|不换|能不能换|可以换吗|能换吗|换吗|换吧|只换(?!屏|电池|主板|壳)|更换(?:新机|一台|整机|商品|机器)/,
+  repair: /维修|寄修|检修|检测|返厂|修一下|修好|帮我修|想修|要修|不修|修吗|修吧|申请.*修|登记.*修|安排.*修/
+};
+function splitIntentClauses(messages) {
+  var out = [];
+  (messages || []).forEach(function (m, idx) {
+    if (m.sender !== 'customer') return;
+    var parts = String(m.text || '').split(/[，,。；;！!？?、\n]|(?=现在)|(?=后来)|(?=但是)|(?=不过)/);
+    parts.forEach(function (p) {
+      p = p.trim();
+      if (p) out.push({ text: p, idx: idx, fullText: m.text || '' });
+    });
+  });
+  return out;
+}
+function isIntentNegated(text, type) {
+  var tokens = {
+    refund: '退货|退款|退掉|退回去|退换|退',
+    exchange: '换货|换新|换一台|换台|换个|换机|换',
+    repair: '维修|寄修|检修|检测|返厂|修'
+  };
+  var re = new RegExp('(?:不想|不要|不打算|不准备|不考虑|不用|不|别|没想|没有想|没打算|暂时不|先不|不再)\\s*(?:再)?\\s*(?:' + tokens[type] + ')');
+  if (re.test(text)) return true;
+  if (/(退货|退款|退掉|换货|换新|维修|寄修|检测)\s*(?:就算了|不用了|不要了|先不|就不)/.test(text)) return true;
+  if (type === 'refund' && /不是.{0,4}(?:退货|退款)/.test(text)) return true;
+  if (type === 'exchange' && /不是.{0,4}(?:换货|换新|换机)/.test(text)) return true;
+  if (type === 'repair' && /不是.{0,4}(?:维修|寄修|检测)/.test(text)) return true;
+  return false;
+}
+function recognizeIntents(messages) {
+  var clauses = splitIntentClauses(messages);
+  var mentions = [];
+  clauses.forEach(function (cl) {
+    var msg = (messages && messages[cl.idx]) || {};
+    var msgHesitate = /(犹豫|还在考虑|考虑一下|再想想|不确定|还没想好)/.test(msg.text || '');
+    Object.keys(INTENT_PATTERNS).forEach(function (type) {
+      var re = INTENT_PATTERNS[type];
+      re.lastIndex = 0;
+      if (!re.test(cl.text)) return;
+      var neg = isIntentNegated(cl.text, type);
+      var hesitant = !neg && (msgHesitate || /(可能|考虑|了解一下|能不能|可以吗|能否|是否|要不要|该不该|想问|咨询|不确定|犹豫|还没想好|再想想|怎么弄|怎么办|怎么换|怎么退|可以.{0,4}吗|能.{0,4}吗|支持.{0,4}吗)/.test(cl.text));
+      var past = !neg && /(之前|原来|本来|一开始|刚才)/.test(cl.text) && !/(现在|后来|改成|改为|决定|还是想)/.test(cl.text);
+      var explicit = false;
+      if (!neg && !hesitant && !past) {
+        explicit = /(我要|我想|想|申请|帮我|确定|决定|只想|只要|只换|只退|直接|登记|安排|麻烦|请|就|现在|已经|还是|要)/.test(cl.text) ||
+          /(退货吧|换货吧|维修吧|要退|要换|要修|想退|想换|想修|申请.*退|申请.*换|申请.*修|登记.*修|帮我.*修|帮我.*换|只想.*换|只换.*退)/.test(cl.text);
+      }
+      var status = neg ? 'negated' : (past ? 'past' : (hesitant ? 'hesitated' : (explicit ? 'explicit' : 'mentioned')));
+      mentions.push({ type: type, label: INTENT_LABELS[type], status: status, idx: cl.idx, text: cl.text });
+    });
+  });
+  // 同一诉求在多轮里可能反复，按最后一次提及判定；候选/被否定/过去意向保留在 trace 中便于解释。
+  var latestByType = {};
+  mentions.forEach(function (m) { latestByType[m.type] = m; });
+  var active = Object.keys(latestByType).map(function (t) { return latestByType[t]; })
+    .filter(function (m) { return m.status === 'explicit' || m.status === 'mentioned' || m.status === 'hesitated'; });
+  var activeTypes = [];
+  active.forEach(function (m) { if (activeTypes.indexOf(m.type) === -1) activeTypes.push(m.type); });
+  return { mentions: mentions, latestByType: latestByType, active: active, activeTypes: activeTypes };
+}
 function decideTicket(messages, ctx) {
   ctx = ctx || extractDraftContext(messages);
   var text = getCustomerText(messages);
-  var hasReturn = /退货|退款|退掉/.test(text);
-  var hasExchange = /换货|换新|换一台|换机/.test(text);
+  var intent = recognizeIntents(messages);
+  ctx.intentAnalysis = intent;
   var hasFault = !!ctx.fault.value;
-  var thanksOnly = /谢谢|没有其他问题|暂时没有/.test(text) && !hasFault && !hasReturn && !hasExchange;
-  var policyOnly = /保修期|保修多久|保修多长时间|保修政策|保修范围|保修条件|保修条款|怎么保养|支持.*吗/.test(text) && !hasFault && !hasReturn && !hasExchange;
+  var explicitIntent = intent.active.some(function (m) { return m.status === 'explicit'; });
+  var thanksOnly = /谢谢|没有其他问题|暂时没有/.test(text) && !hasFault && !intent.active.length;
+  var policyOnly = /保修期|保修多久|保修多长时间|保修政策|保修范围|保修条件|保修条款|怎么保养|支持.*吗/.test(text) && !hasFault && !explicitIntent && !/(我要|我想|申请|帮我|登记|安排)/.test(text);
   if (policyOnly || thanksOnly) {
-    return makeDecision('none', '', '无需建单', '客户仅在咨询售后政策/确认信息，未提出故障处理、退货或换货诉求，可直接用话术结束会话。', findMsgIdx(messages, /保修期|保修多久|谢谢|暂无|没有其他问题/));
+    return makeDecision('none', '', '无需建单', '客户仅在咨询售后政策/确认信息，未提出故障处理、退货或换货诉求，可直接用话术结束会话。', findMsgIdx(messages, /保修期|保修多久|谢谢|暂无|没有其他问题|支持.*吗/));
   }
-  if (hasReturn) {
-    var returnExplicit = /(我要退|申请退|帮我退|确定退|要退|退款吧|退货吧|打算退|想退|退掉)/.test(text);
-    var returnHesitate = /(可能想退|考虑.*退|能不能退|可以退吗|想了解一下退)/.test(text);
-    if (returnExplicit && !returnHesitate) {
-      return makeDecision('ticket', 'tpl-refund', '建议建单 · 退货工单', '客户明确提出退货诉求，推荐生成退货工单草稿。', findMsgIdx(messages, /退货|退款|退掉/));
+  // 先处理退货/换货诉求：否定、犹豫、明确、冲突分开判断
+  if (intent.activeTypes.length > 1) {
+    var names = intent.activeTypes.map(function (t) { return INTENT_LABELS[t]; }).join('、');
+    var lastActive = intent.active[intent.active.length - 1];
+    var conflictDec = makeDecision('confirm', INTENT_TEMPLATES[lastActive.type] || 'tpl-refund', '需确认客户诉求 · 诉求冲突', '同时识别到“' + names + '”诉求且存在冲突；请客服确认客户最终诉求后再选择工单模板。', lastActive.idx);
+    conflictDec.intents = intent.active.map(function (m) { return { type: m.type, label: m.label, status: m.status, idx: m.idx, text: m.text }; });
+    conflictDec.intentConflict = true;
+    return conflictDec;
+  }
+  if (intent.activeTypes.length === 1) {
+    var type = intent.activeTypes[0];
+    var activeMentions = intent.active.filter(function (m) { return m.type === type; });
+    var chosen = activeMentions.find(function (m) { return m.status === 'explicit'; }) || activeMentions[activeMentions.length - 1];
+    if (type === 'repair') {
+      if (!hasFault) {
+        return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户提出了维修/检测意向，但还没有说清具体故障现象，先确认故障后再决定是否建单。', chosen.idx);
+      }
+      if (chosen.status === 'explicit') {
+        var repairDec = makeDecision('ticket', 'tpl-repair', '建议建单 · 维修工单', '客户描述了“' + ctx.fault.value + '”并明确提出维修/检测诉求，推荐生成维修工单草稿。', ctx.fault.idx);
+        repairDec.intents = [{ type: 'repair', label: INTENT_LABELS.repair, status: chosen.status, idx: chosen.idx, text: chosen.text }];
+        return repairDec;
+      }
+      return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了“' + ctx.fault.value + '”，但维修/检测诉求还不够明确，先确认是否需要建单。', ctx.fault.idx);
     }
-    return makeDecision('confirm', 'tpl-refund', '需确认是否建单 · 退货', '客户有退货意向，但诉求还不够明确，先确认客户是否确定退货。', findMsgIdx(messages, /退货|退款|退掉/));
-  }
-  if (hasExchange) {
-    var exchangeExplicit = /(我要换|申请换|帮我换|确定换|要换|换货吧|打算换|想换)/.test(text);
-    var exchangeHesitate = /(可能想换|考虑.*换|能不能换|可以换吗|想了解一下换)/.test(text);
-    if (exchangeExplicit && !exchangeHesitate) {
-      return makeDecision('ticket', 'tpl-exchange', '建议建单 · 换货工单', '客户明确提出换货诉求，推荐生成换货工单草稿。', findMsgIdx(messages, /换货|换新|换一台|换机/));
+    var templateId = INTENT_TEMPLATES[type];
+    var label = INTENT_LABELS[type];
+    if (chosen.status === 'explicit') {
+      var dec = makeDecision('ticket', templateId, '建议建单 · ' + label + '工单', '客户明确提出' + label + '诉求，推荐生成' + label + '工单草稿。', chosen.idx);
+      dec.intents = [{ type: type, label: label, status: chosen.status, idx: chosen.idx, text: chosen.text }];
+      return dec;
     }
-    return makeDecision('confirm', 'tpl-exchange', '需确认是否建单 · 换货', '客户提到“可能想换货”，需客服确认诉求后再决定是否建单。', findMsgIdx(messages, /换货|换新|换一台|换机/));
+    var reason = chosen.status === 'hesitated'
+      ? '客户提到“' + chosen.text + '”，但' + label + '意向仍带有犹豫/询问语气，先确认客户是否确定' + label + '。'
+      : '客户提到' + label + '，但尚未明确表达确定办理，先确认客户诉求。';
+    var confirmDec = makeDecision('confirm', templateId, '需确认是否建单 · ' + label, reason, chosen.idx);
+    confirmDec.intents = [{ type: type, label: label, status: chosen.status, idx: chosen.idx, text: chosen.text }];
+    return confirmDec;
   }
+  // 无有效退换/维修诉求：如果存在故障，按“故障现象”与“是否要求处理”分离判断
   if (hasFault) {
     var orderFollow = /订单号.{0,8}(发|找|给|补)|一会儿发|稍后发/.test(text);
-    var repairDemand = /(登记寄修|寄修检测|寄修|申请维修|帮我修|登记.*维修|安排维修|修一下|要修)/.test(text);
+    if (orderFollow) {
+      return makeDecision('ticket', 'tpl-repair', '建议建单 · 维修工单', '客户描述了故障并提供了订单号跟进线索，推荐生成维修工单草稿。', ctx.fault.idx);
+    }
     var priceOnly = /多少钱|怎么修|能修吗|可以修吗|怎么办|能换吗/.test(text);
-    if (orderFollow || repairDemand) {
-      return makeDecision('ticket', 'tpl-repair', '建议建单 · 维修工单', '客户描述了故障并提供了订单号跟进线索，推荐生成维修工单草稿。', findMsgIdx(messages, /碎了|摔|故障|黑屏|闪|充不进|开不了/));
-    }
     if (priceOnly) {
-      return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了故障并在询价，但尚未明确是否维修，先确认客户诉求。', findMsgIdx(messages, /多少钱|怎么修|能修吗|怎么办/));
+      return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了“' + ctx.fault.value + '”并在询价/询问处理方式，但尚未明确要求维修或检测，先确认客户诉求。', ctx.fault.idx);
     }
-    return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了故障，但未明确维修诉求，需客服确认后再建单。', ctx.fault.idx);
+    return makeDecision('confirm', 'tpl-repair', '需确认是否建单 · 维修', '客户描述了“' + ctx.fault.value + '”，但未明确维修/检测诉求，需客服确认后再建单。', ctx.fault.idx);
+  }
+  // 只有被否定的诉求（例如“不退了”）
+  var negated = intent.mentions.filter(function (m) { return m.status === 'negated'; });
+  if (negated.length) {
+    var nl = negated[negated.length - 1];
+    return makeDecision('none', '', '无需建单 · 已否定售后诉求', '客户明确否定了' + nl.label + '相关诉求，当前未识别到其他需要建单的售后请求。', nl.idx);
+  }
+  var pastOnly = intent.mentions.filter(function (m) { return m.status === 'past'; });
+  if (pastOnly.length) {
+    var pl = pastOnly[pastOnly.length - 1];
+    return makeDecision('confirm', INTENT_TEMPLATES[pl.type] || 'tpl-repair', '需确认历史诉求', '客户提到过' + pl.label + '的历史意向，但未明确当前是否继续办理，需客服确认。', pl.idx);
   }
   return makeDecision('confirm', 'tpl-repair', '需确认是否建单', '未识别到明确的故障或退换货诉求，需客服人工确认。', 0);
 }
@@ -1074,41 +1230,65 @@ function buildTicketDraft(templateId, ctx, decision) {
   var tpl = getTemplateById(templateId);
   var policy = policySuggestion(ctx, tpl.id);
   var fields = tpl.fields.map(function (def, i) {
-    var meta = { value: '', idx: null, needsConfirm: false, conflict: false, conflictNote: '', evidence: '会话中未提及', evidenceType: '', missingNote: '', ai: false };
+    var meta = { value: '', idx: null, needsConfirm: false, conflict: false, conflictNote: '', conflictType: '', conflictHistory: [], originalValue: '', newValue: '', evidence: '会话中未提及', evidenceType: '', missingNote: '', ai: false };
     if (def.label === '机型' || def.label === '商品') {
-      meta.value = ctx.model.value || (/学习机/.test(ctx.customerText) ? '学习机（型号待确认）' : '');
+      meta.value = def.label === '机型'
+        ? (ctx.model.value || '学习机（型号待确认）')
+        : (ctx.model.value || (/学习机/.test(ctx.customerText) ? '学习机（型号待确认）' : ''));
       meta.idx = ctx.model.idx;
       meta.conflict = ctx.model.conflict;
       meta.conflictNote = ctx.model.conflictNote;
+      meta.conflictType = ctx.model.conflictType || '';
+      meta.conflictHistory = ctx.model.conflictHistory || [];
+      meta.originalValue = ctx.model.originalValue || '';
+      meta.newValue = ctx.model.newValue || '';
       meta.evidence = ctx.model.evidence;
       meta.evidenceType = ctx.model.idx != null ? '会话原文' : '';
       meta.needsConfirm = !ctx.model.value && !!meta.value;
+      if (meta.conflict) meta.needsConfirm = true;
       meta.ai = !!meta.value;
     } else if (def.label === '故障现象' || def.label === '故障情况') {
       meta.value = ctx.fault.value;
       meta.idx = ctx.fault.idx;
       meta.conflict = ctx.fault.conflict;
       meta.conflictNote = ctx.fault.conflictNote;
+      meta.conflictType = ctx.fault.conflictType || '';
+      meta.conflictHistory = ctx.fault.conflictHistory || [];
+      meta.originalValue = ctx.fault.originalValue || '';
+      meta.newValue = ctx.fault.newValue || '';
       meta.evidence = ctx.fault.evidence;
       meta.evidenceType = ctx.fault.value ? '模型推断' : '';
       meta.ai = !!meta.value;
+      if (meta.conflict) meta.needsConfirm = true;
     } else if (def.label === '购买时间') {
       meta.value = ctx.purchase.value;
       meta.idx = ctx.purchase.idx;
       meta.needsConfirm = !!ctx.purchase.needsConfirm;
+      meta.conflict = !!ctx.purchase.conflict;
+      meta.conflictNote = ctx.purchase.conflictNote || '';
+      meta.conflictType = ctx.purchase.conflictType || '';
+      meta.conflictHistory = ctx.purchase.conflictHistory || [];
+      meta.originalValue = ctx.purchase.originalValue || '';
+      meta.newValue = ctx.purchase.newValue || '';
       meta.evidence = ctx.purchase.evidence;
       meta.evidenceType = ctx.purchase.idx != null ? '会话原文' : '';
       meta.note = ctx.purchase.note || '';
       meta.ai = !!meta.value;
+      if (meta.conflict) meta.needsConfirm = true;
     } else if (def.label === '订单号') {
       meta.value = ctx.order.value;
       meta.idx = ctx.order.idx;
       meta.conflict = ctx.order.conflict;
       meta.conflictNote = ctx.order.conflictNote;
+      meta.conflictType = ctx.order.conflictType || '';
+      meta.conflictHistory = ctx.order.conflictHistory || [];
+      meta.originalValue = ctx.order.originalValue || '';
+      meta.newValue = ctx.order.newValue || '';
       meta.missingNote = ctx.order.missingNote;
       meta.evidence = ctx.order.evidence;
       meta.evidenceType = ctx.order.idx != null ? '会话原文' : '';
       meta.ai = !!meta.value;
+      if (meta.conflict) meta.needsConfirm = true;
     } else if (def.label === '保修状态') {
       meta.value = '待核实';
       meta.idx = ctx.fault.idx;
@@ -1165,6 +1345,8 @@ function buildTicketDraft(templateId, ctx, decision) {
       value: meta.value || '', original: meta.value || '', ai: !!meta.ai,
       modified: false, confirmed: false, needsConfirm: !!meta.needsConfirm,
       conflict: !!meta.conflict, conflictNote: meta.conflictNote || '',
+      conflictType: meta.conflictType || '', conflictHistory: meta.conflictHistory || [],
+      originalValue: meta.originalValue || '', newValue: meta.newValue || meta.value || '',
       evidence: meta.evidence || '会话中未提及', evidenceIdx: meta.idx != null ? meta.idx : null,
       evidenceType: meta.evidenceType || '', missingNote: meta.missingNote || ''
     };
@@ -1180,11 +1362,19 @@ function isFieldMissing(f) {
 function fieldStatus(f) {
   if (f.modified) return { code: 'manual', label: '人工修改' };
   if (isFieldMissing(f)) return { code: 'missing', label: '待补充' };
-  if (f.conflict) return { code: 'conflict', label: '存在冲突' };
+  if (f.conflict && !f.confirmed) return { code: 'conflict', label: '存在冲突' };
   if (f.needsConfirm && !f.confirmed) return { code: 'confirm', label: '需人工确认' };
-  if (f.confirmed) return { code: 'extracted', label: '已确认' };
+  if (f.confirmed) return { code: 'extracted', label: f.conflict ? '已确认（冲突已核对）' : '已确认' };
   if (f.ai) return { code: 'extracted', label: '已提取' };
   return { code: 'manual', label: '需人工填写' };
+}
+function conflictTipText(f) {
+  var type = conflictTypeLabel(f.conflictType);
+  var parts = (f.conflictHistory || []).map(function (h) {
+    return h.value + '（' + (h.evidence || ('第 ' + ((h.idx || 0) + 1) + ' 条消息')) + '）';
+  });
+  return type + '：' + (f.conflictNote || '会话中出现多个不同值，已采用最新值，请人工确认。') +
+    (parts.length ? ' 记录：' + parts.join('；') : '') + (f.confirmed ? '（已确认）' : '（待确认）');
 }
 /* ============================================================
    RAG 适配层：真实接口 / 内置模拟 RAG（响应结构对齐独立 RAG 仓库 /api/ask）
@@ -1811,7 +2001,7 @@ function getDraftStatus(draft) {
   var parts = [];
   if (decisionPending) parts.push('需先确认建单诉求');
   if (missing.length) parts.push('还缺 ' + missing.length + ' 个必填项：' + missing.map(function (f) { return f.label; }).join('、'));
-  if (unconfirmed.length) parts.push('需人工确认：' + unconfirmed.map(function (f) { return f.label; }).join('、'));
+  if (unconfirmed.length) parts.push('需人工确认：' + unconfirmed.map(function (f) { return f.label + (f.conflict ? '（存在冲突）' : ''); }).join('、'));
   if (needDup) parts.push('请先勾选确认不是重复工单');
   return {
     missing: missing, unconfirmed: unconfirmed, dup: dup, needDup: needDup, decisionPending: decisionPending,
@@ -1847,14 +2037,20 @@ function renderTicketDrawer() {
   var d = state.ticketDraft;
   var dup = findDuplicateTicket(d);
   var dec = d.decision || {};
+  var STATUS_CN = { explicit: '明确提出', hesitated: '犹豫/询问', mentioned: '仅提及', negated: '已否定', past: '过去意向' };
+  var intentTraceHtml = dec.intents && dec.intents.length
+    ? '<div class="small muted mt8">诉求识别：' + dec.intents.map(function (m) {
+        return esc(m.label) + '（' + esc(STATUS_CN[m.status] || m.status) + ' · 第 ' + (m.idx + 1) + ' 条：' + esc(m.text) + '）';
+      }).join('；') + '</div>'
+    : '';
   var decisionHtml = '';
   if (dec.decision === 'confirm') {
     decisionHtml = '<div class="alert warn mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(dec.title || '需确认是否建单') + '</div>' +
-      '<div class="small">' + esc(dec.reason || '') + '</div>' +
+      '<div class="small">' + esc(dec.reason || '') + '</div>' + intentTraceHtml +
       '<label class="confirm-box"><input type="checkbox" onchange="confirmDecision(this.checked)"' + (d.decisionConfirmed ? ' checked' : '') + '> 我已确认客户诉求，按当前模板生成工单草稿</label></div>';
   } else {
     decisionHtml = '<div class="alert ok mt8" id="decision-card"><div class="alert-title">建单判断：' + esc(dec.title || '建议建单') + '</div>' +
-      '<div class="small">' + esc(dec.reason || '') + '</div></div>';
+      '<div class="small">' + esc(dec.reason || '') + '</div>' + intentTraceHtml + '</div>';
   }
   var rows = d.fields.map(function (f, i) {
     var control = '';
@@ -1873,17 +2069,18 @@ function renderTicketDrawer() {
     var evidence = '<span>' + (f.evidenceType ? '<span class="tag" style="font-size:10px;">' + esc(f.evidenceType) + '</span> ' : '') +
       esc(f.evidence || '会话中未提及') + (f.evidenceIdx != null ? ' <button class="btn small" type="button" onclick="locateEvidence(' + f.evidenceIdx + ')">定位原文</button>' : '') + '</span>';
     var confirmBox = (f.needsConfirm && !f.modified)
-      ? '<label class="confirm-box"><input type="checkbox" onchange="confirmDraftField(' + i + ', this.checked)"' + (f.confirmed ? ' checked' : '') + '> 我已核对依据，确认“' + esc(f.label) + '”填写正确</label>'
+      ? '<label class="confirm-box"><input type="checkbox" onchange="confirmDraftField(' + i + ', this.checked)"' + (f.confirmed ? ' checked' : '') + '> ' +
+        (f.conflict ? ('我已核对原值与新值，确认“' + esc(f.label) + '”采用当前值') : ('我已核对依据，确认“' + esc(f.label) + '”填写正确')) + '</label>'
       : '';
     var tip = '';
     if (missing) {
       tip = '<div class="missing-tip">必填项缺失，请补充' + (f.missingNote ? '（' + esc(f.missingNote) + '）' : '') + '</div>';
-    } else if (f.conflict) {
-      tip = '<div class="status-tip err">' + esc(f.conflictNote || '会话中出现多个不同值，已采用最新值，请人工确认。') + '</div>';
+    } else if (f.conflict && !f.modified && !f.confirmed) {
+      tip = '<div class="status-tip err">' + esc(conflictTipText(f)) + '</div>';
     } else if (low) {
       tip = '<div class="status-tip">请核对上方依据并勾选确认</div>';
     }
-    return '<div class="field-row' + (missing ? ' missing' : '') + (f.conflict ? ' conflict-row' : '') + (low ? ' low-conf' : '') + '" data-idx="' + i + '">' +
+    return '<div class="field-row' + (missing ? ' missing' : '') + (f.conflict && !f.modified && !f.confirmed ? ' conflict-row' : '') + (low ? ' low-conf' : '') + '" data-idx="' + i + '">' +
       '<div class="field-label-line"><span class="fl">' + esc(f.label) + (f.required ? '<span class="req">*</span>' : ' <span class="small muted">选填</span>') + '</span>' +
       '<span class="ai-badge ' + status.code + '">' + esc(status.label) + '</span></div>' +
       control +
@@ -1926,7 +2123,7 @@ function refreshDraftUI() {
     var low = draftNeedsConfirm(f);
     row.classList.toggle('missing', missing);
     row.classList.toggle('low-conf', low);
-    row.classList.toggle('conflict-row', !!f.conflict && !f.modified);
+    row.classList.toggle('conflict-row', !!f.conflict && !f.modified && !f.confirmed);
     var status = fieldStatus(f);
     var badge = row.querySelector('.ai-badge');
     if (badge) {
@@ -1939,10 +2136,10 @@ function refreshDraftUI() {
       div.className = 'missing-tip';
       div.textContent = '必填项缺失，请补充' + (f.missingNote ? '（' + f.missingNote + '）' : '');
       row.appendChild(div);
-    } else if (f.conflict && !f.modified) {
+    } else if (f.conflict && !f.modified && !f.confirmed) {
       var ct = document.createElement('div');
       ct.className = 'status-tip err';
-      ct.textContent = f.conflictNote || '会话中出现多个不同值，已采用最新值，请人工确认。';
+      ct.textContent = conflictTipText(f);
       row.appendChild(ct);
     } else if (low) {
       var tip = document.createElement('div');
@@ -3194,7 +3391,7 @@ function renderDashboard() {
     : '暂无标注样本：需在“质检抽检”中标注是否应转人工后统计';
   return '<div class="page-head"><div><h1>指标看板</h1><div class="page-sub">全部来自当前原型的模拟操作记录（事件、工单与 QA 标注）实时计算；没有样本时显示“暂无数据”，不使用写死的百分比。</div></div>' +
     '<div class="head-actions"><span class="tag">模拟操作记录 · 实时计算</span><span class="tag">事件 ' + m.events.length + ' 条 · 工单 ' + m.tickets.length + ' 张</span></div></div>' +
-    '<div class="alert mt8"><div class="small"><b>指标口径（v0.7）：</b>话术复制率（采纳代理） = 被复制建议数 ÷ 有效生成建议数（按 suggestionId 去重，复制成功一次记为采纳代理；当前暂无编辑后采纳埋点；拒答话术复制不计入）；工单一次填对率 = 首次提交且无关键字段修改、无退回的工单数 ÷ 提交工单数（全部提交工单为分母）；平均处理时长（AHT） = 已结束会话处理时长之和 ÷ 已结束会话数（时长 = 会话结束 − 开始，手动结束或提交工单后自动结束；P50/P90 为辅助分布）；转人工召回率 = 正确转人工数 ÷ 应转人工数，精确率 = 正确转人工数 ÷ 实际转人工数（以质检抽检中的“是否应转人工”标注为真值）。</div></div>' +
+    '<div class="alert mt8"><div class="small"><b>指标口径（v0.8）：</b>话术复制率（采纳代理） = 被复制建议数 ÷ 有效生成建议数（按 suggestionId 去重，复制成功一次记为采纳代理；当前暂无编辑后采纳埋点；拒答话术复制不计入）；工单一次填对率 = 首次提交且无关键字段修改、无退回的工单数 ÷ 提交工单数（全部提交工单为分母）；平均处理时长（AHT） = 已结束会话处理时长之和 ÷ 已结束会话数（时长 = 会话结束 − 开始，手动结束或提交工单后自动结束；P50/P90 为辅助分布）；转人工召回率 = 正确转人工数 ÷ 应转人工数，精确率 = 正确转人工数 ÷ 实际转人工数（以质检抽检中的“是否应转人工”标注为真值）。</div></div>' +
     '<div class="metric-grid">' +
     '<div class="metric-card"><div class="metric-label">话术复制率（采纳代理）</div><div class="metric-value">' + copyVal + '</div><div class="metric-foot">复制 <b>' + m.copCount + '</b> / 有效生成 <b>' + m.genCount + '</b> 条建议' + (m.genCount ? '' : ' · 暂无样本') + '；按 suggestionId 去重；暂无编辑后采纳埋点</div></div>' +
     '<div class="metric-card"><div class="metric-label">工单一次填对率</div><div class="metric-value">' + onceVal + '</div><div class="metric-foot">首次提交无修改、无退回 <b>' + m.onceCount + '</b> / 提交工单 <b>' + m.submittedCount + '</b> 张' + (m.submittedCount ? '' : ' · 暂无样本') + '</div></div>' +

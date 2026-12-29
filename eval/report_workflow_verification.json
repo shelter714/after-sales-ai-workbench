@@ -1,0 +1,248 @@
+{
+  "url": "file:///home/user/Doubao/chats/38460653988988674/%E9%A1%B9%E7%9B%AE03-%E5%94%AE%E5%90%8EAI%E5%B7%A5%E4%BD%9C%E5%8F%B0/index.html",
+  "steps": [
+    {
+      "step": "草稿抽屉打开",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "订单号初始为空（必填缺失）",
+      "pass": true,
+      "expected": "",
+      "actual": ""
+    },
+    {
+      "step": "补齐确认后提交按钮可用",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "实际提交后生成工单",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "提交后工单状态=待处理",
+      "pass": true,
+      "expected": "待处理",
+      "actual": "待处理"
+    },
+    {
+      "step": "记录 ticket_submitted 事件",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "提交后自动结束会话",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "主管打开工单详情",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "退回后状态=已退回",
+      "pass": true,
+      "expected": "已退回",
+      "actual": "已退回"
+    },
+    {
+      "step": "退回原因已保存",
+      "pass": true,
+      "expected": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明",
+      "actual": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明"
+    },
+    {
+      "step": "退回后操作记录含退回工单",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "记录 ticket_returned 事件",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "退回后详情页显示退回原因",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "客服打开已退回工单可编辑",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "重提后状态回到待处理",
+      "pass": true,
+      "expected": "待处理",
+      "actual": "待处理"
+    },
+    {
+      "step": "修改后的处理建议已保存",
+      "pass": true,
+      "expected": "先核对购买凭证与检测结果；屏幕碎裂按保外维修处理，参考价 399 元（含人工费），最终以检测结论为准（已核对政策）。",
+      "actual": "先核对购买凭证与检测结果；屏幕碎裂按保外维修处理，参考价 399 元（含人工费），最终以检测结论为准（已核对政策）。"
+    },
+    {
+      "step": "重提操作记录含修改字段",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "记录 ticket_resubmitted 事件且含 changedFields",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "重提工单不计入“一次填对”",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "step": "提交工单总数+1",
+      "pass": true,
+      "expected": 4,
+      "actual": 4
+    },
+    {
+      "step": "一次填对数不因该退回重提工单增加",
+      "pass": true,
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "step": "无控制台错误",
+      "pass": true,
+      "expected": [],
+      "actual": []
+    }
+  ],
+  "allPassed": true,
+  "ticketId": "TK-20261229-004",
+  "states": {
+    "afterSubmit": {
+      "status": "待处理",
+      "agent": "小林",
+      "fields": {
+        "机型": "学伴 S6",
+        "故障现象": "屏幕碎裂",
+        "购买时间": "客户自述约半年（待核实具体日期）",
+        "订单号": "DD202612230001",
+        "保修状态": "待核实",
+        "处理建议": "客户自述屏幕碎裂，疑似人为损坏，建议按保外维修流程处理；屏幕更换参考价 399 元（含人工费），最终以售后检测结论为准。"
+      },
+      "history": [
+        {
+          "time": "12-29 22:31",
+          "actor": "客服 小林",
+          "action": "提交工单",
+          "note": "AI 草稿经人工确认后提交"
+        }
+      ]
+    },
+    "afterReturn": {
+      "status": "已退回",
+      "returnReason": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明",
+      "history": [
+        {
+          "time": "12-29 22:31",
+          "actor": "客服 小林",
+          "action": "提交工单",
+          "note": "AI 草稿经人工确认后提交"
+        },
+        {
+          "time": "12-29 22:31",
+          "actor": "主管 陈主管",
+          "action": "退回工单",
+          "note": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明"
+        }
+      ]
+    },
+    "afterResubmit": {
+      "status": "待处理",
+      "fields": {
+        "机型": "学伴 S6",
+        "故障现象": "屏幕碎裂",
+        "购买时间": "客户自述约半年（待核实具体日期）",
+        "订单号": "DD202612230001",
+        "保修状态": "待核实",
+        "处理建议": "先核对购买凭证与检测结果；屏幕碎裂按保外维修处理，参考价 399 元（含人工费），最终以检测结论为准（已核对政策）。"
+      },
+      "history": [
+        {
+          "time": "12-29 22:31",
+          "actor": "客服 小林",
+          "action": "提交工单",
+          "note": "AI 草稿经人工确认后提交"
+        },
+        {
+          "time": "12-29 22:31",
+          "actor": "主管 陈主管",
+          "action": "退回工单",
+          "note": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明"
+        },
+        {
+          "time": "12-29 22:31",
+          "actor": "客服 小林",
+          "action": "修改后重新提交",
+          "note": "修改字段：处理建议"
+        }
+      ],
+      "onceCorrect": false
+    },
+    "events": {
+      "submit": [
+        {
+          "type": "ticket_submitted",
+          "ticketId": "TK-20261229-004",
+          "endedBy": null
+        },
+        {
+          "type": "session_ended",
+          "ticketId": null,
+          "endedBy": "ticket_submitted"
+        }
+      ],
+      "return": [
+        {
+          "ticketId": "TK-20261229-004",
+          "reason": "处理方案与知识库政策不一致：请核对处理建议并补充检测说明"
+        }
+      ],
+      "resubmit": [
+        {
+          "ticketId": "TK-20261229-004",
+          "changedFields": [
+            "处理建议"
+          ]
+        }
+      ]
+    },
+    "metricsBefore": {
+      "onceCount": 1,
+      "submittedCount": 3
+    },
+    "metricsAfter": {
+      "onceCount": 1,
+      "submittedCount": 4
+    }
+  },
+  "consoleErrors": []
+}

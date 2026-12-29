@@ -1,8 +1,9 @@
-# 真实 RAG 服务联调记录（v0.7）
+# 真实 RAG 服务联调记录（v0.7 采集，v0.8 沿用）
 
 > 联调时间：2026-12-29 22:09–22:10（Asia/Shanghai）  
 > 联调对象：独立 RAG 仓库 `after-sales-rag-assistant`（GitHub `shelter714/after-sales-rag-assistant`，本地 `/tmp/rag_repo`，commit `6bc0984`）启动的 FastAPI 服务 `http://127.0.0.1:8001`  
-> 工作台：`index.html` v0.7（本地文件，Chromium 1480×1080），知识服务切到「真实 RAG 接口」，endpoint `http://127.0.0.1:8001`
+> 工作台：`index.html` v0.8（沿用 v0.7 采集的真实 RAG 接口联调记录；本地文件，Chromium 1480×1080），知识服务切到「真实 RAG 接口」，endpoint `http://127.0.0.1:8001`  
+> 统一表述：完成工作台与独立 RAG 服务的接口联调，验证检索、引用展示、拒答及失败重试流程，模型生成环节使用本地模拟服务。真实模型接入后，再补充回答质量和延迟数据。
 
 ## 0. 先看边界（很重要）
 

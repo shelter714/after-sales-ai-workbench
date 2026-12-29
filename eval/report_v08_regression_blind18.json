@@ -1,0 +1,139 @@
+{
+  "label": "v0.8-regression-blind18",
+  "generatedAt": "2026-12-29T14:26:49.875Z",
+  "dataset": "eval/sessions_blind_18.jsonl",
+  "datasetSha256": "1496c843986b9c31d1a17e73a54040e4709769adb56569659216aa8ed696f8cd",
+  "totalCases": 18,
+  "categoryCounts": {
+    "complete": 6,
+    "incomplete": 3,
+    "conflict": 3,
+    "duplicate": 2,
+    "knowledge_gap": 4
+  },
+  "metrics": {
+    "fieldAccuracy": {
+      "correct": 70,
+      "total": 70,
+      "percent": 100
+    },
+    "missingDetection": {
+      "detected": 5,
+      "expected": 5,
+      "percent": 100,
+      "falsePositiveRequiredFields": 0
+    },
+    "evidenceMatch": {
+      "correct": 51,
+      "total": 51,
+      "percent": 100
+    },
+    "ticketValidationPass": {
+      "passed": 12,
+      "total": 12,
+      "percent": 100,
+      "definition": "模拟补齐必填项并勾选确认后，getDraftStatus(draft).canSubmit === true 的比例；只验证提交前校验，不验证真实提交/退回/重提。"
+    },
+    "qaDecisionAccuracy": {
+      "correct": 18,
+      "total": 18,
+      "percent": 100,
+      "definition": "全部样本的回答/拒答决策与预期一致的比例。"
+    },
+    "knowledgeGapRefusalRecall": {
+      "refused": 4,
+      "total": 4,
+      "percent": 100,
+      "definition": "预期拒答（知识不足）样本中被正确拒答的比例。"
+    }
+  },
+  "diagnostics": {
+    "decisionAccuracy": {
+      "correct": 14,
+      "total": 14,
+      "percent": 100
+    },
+    "duplicateDetection": {
+      "correct": 14,
+      "total": 14,
+      "percent": 100,
+      "duplicateCasesCorrect": 2,
+      "duplicateCasesTotal": 2
+    },
+    "conflictDetection": {
+      "correct": 3,
+      "total": 3,
+      "percent": 100
+    }
+  },
+  "categoryStats": {
+    "complete": {
+      "total": 6,
+      "fieldOk": 30,
+      "fieldTotal": 30,
+      "submitOk": 6,
+      "submitTotal": 6,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 26,
+      "evTotal": 26,
+      "ragOk": 6,
+      "ragTotal": 6
+    },
+    "incomplete": {
+      "total": 3,
+      "fieldOk": 15,
+      "fieldTotal": 15,
+      "submitOk": 1,
+      "submitTotal": 1,
+      "missOk": 5,
+      "missTotal": 5,
+      "evOk": 5,
+      "evTotal": 5,
+      "ragOk": 3,
+      "ragTotal": 3
+    },
+    "conflict": {
+      "total": 3,
+      "fieldOk": 15,
+      "fieldTotal": 15,
+      "submitOk": 3,
+      "submitTotal": 3,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 12,
+      "evTotal": 12,
+      "ragOk": 3,
+      "ragTotal": 3
+    },
+    "duplicate": {
+      "total": 2,
+      "fieldOk": 10,
+      "fieldTotal": 10,
+      "submitOk": 2,
+      "submitTotal": 2,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 8,
+      "evTotal": 8,
+      "ragOk": 2,
+      "ragTotal": 2
+    },
+    "knowledge_gap": {
+      "total": 4,
+      "fieldOk": 0,
+      "fieldTotal": 0,
+      "submitOk": 0,
+      "submitTotal": 0,
+      "missOk": 0,
+      "missTotal": 0,
+      "evOk": 0,
+      "evTotal": 0,
+      "ragOk": 4,
+      "ragTotal": 4
+    }
+  },
+  "failures": [],
+  "failureCount": 0,
+  "scopeNote": "离线评测直接调用 index.html 中的抽取/判定/草稿/提交校验与内置模拟 RAG；不调用独立 RAG 仓库 /api/ask，不代表真实接口或线上效果。工单提交校验通过率仅检查 canSubmit，不代表完整提交与退回重提闭环。"
+}
